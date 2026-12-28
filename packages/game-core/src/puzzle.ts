@@ -38,11 +38,15 @@ export function createPuzzle(map: LevelMap): Pick<GameState, 'held' | 'levers' |
   const pick = <T>(list: [string, unknown][], fn: () => T) => Object.fromEntries(list.map(([id]) => [id, fn()])) as Record<string, T>
   const sensors = Object.entries(map.sensors), barriers = Object.entries(map.barriers)
   return {
-    held: pick(sensors.filter(([, s]) => s.kind === 'plate'), () => []),
+    held: pick(sensors.filter(([, s]) => s.kind !== 'lever' || s.flip), () => []),
     levers: pick(sensors.filter(([, s]) => s.kind === 'lever'), () => false),
     signals: Object.fromEntries(map.signals.map((s) => [s.id, { on: false, t: 0 }])),
-    barriers: pick(barriers.filter(([, b]) => b.kind === 'door' || b.kind === 'bridge'), () => 0),
-    movers: { ...pick(barriers.filter(([, b]) => b.kind === 'mover'), () => ({ at: 0, dir: 1 as const, wait: C.MOVER_WAIT })), ...tilts(barriers) },
+    barriers: Object.fromEntries(barriers.filter(([, b]) => b.kind === 'door' || b.kind === 'bridge').map(([id, b]) => [id, b.kind === 'bridge' && b.crumble ? 1 : 0])),
+    movers: {
+      ...pick(barriers.filter(([, b]) => b.kind === 'mover'), () => ({ at: 0, dir: 1 as const, wait: C.MOVER_WAIT })), ...tilts(barriers),
+      ...pick(barriers.filter(([, b]) => b.kind === 'bridge' && b.crumble), () => ({ at: 0, dir: 1 as const, wait: 0 })),
+      ...Object.fromEntries(barriers.flatMap(([id, b]) => (b.kind === 'mover' && b.swing ? [[id, { at: b.swing.lo, dir: 1 as const, wait: 0 }]] : []))),
+    },
     crates: map.crates.map((c) => ({ x: c.x, y: c.y, vy: 0, lost: 0 })),
   }
 }
@@ -84,6 +88,7 @@ export function sensorsOf(e: Expr, map: LevelMap): { id: string; by?: string }[]
 }
 
 export function moverPos(b: Extract<Barrier, { kind: 'mover' }>, at: number): { x: number; y: number } {
+  if (b.swing) { const { x, y, len, span } = b.swing, a = -span * Math.cos(Math.PI * at); return { x: x + len * Math.sin(a) - b.w / 2, y: y + len * Math.cos(a) } }
   return at <= 0 ? { x: b.x, y: b.y } : at >= 1 ? { ...b.to } : { x: b.x + (b.to.x - b.x) * at, y: b.y + (b.to.y - b.y) * at }
 }
 
@@ -121,9 +126,61 @@ export function beamBox(map: LevelMap, s: GameState, id: string): { x: number; y
 const overlapsBox = (p: PlayerState, x0: number, y0: number, x1: number, y1: number) =>
   p.x + HALF > x0 + EPS && p.x - HALF < x1 - EPS && p.y > y0 + EPS && p.y - C.BODY_H < y1 - EPS
 
+const HEADING = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const
+/** Gương, mắt thần và cửa theo ô, dựng một lần cho mỗi bản đồ. */
+const optics = new WeakMap<LevelMap, { mirrors: Map<number, string>; eyes: Map<number, string>; doors: Map<number, string>; lights: string[] }>()
+function opticsOf(map: LevelMap) {
+  let o = optics.get(map)
+  if (o) return o
+  const W = map.tiles[0]!.length
+  optics.set(map, (o = { mirrors: new Map(), eyes: new Map(), doors: new Map(), lights: [] }))
+  for (const [id, q] of Object.entries(map.sensors)) if (q.kind === 'eye') o.eyes.set((q.y - 1) * W + Math.floor(q.x), id)
+  for (const [id, b] of Object.entries(map.barriers)) {
+    if (b.kind === 'light') o.lights.push(id)
+    if (b.kind === 'mirror') o.mirrors.set(b.y * W + b.x, id)
+    if (b.kind === 'door') for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) o.doors.set(y * W + x, id)
+  }
+  return o
+}
+/** Đường đi của một tia sáng qua các gương, tính theo tâm ô; `eye` là mắt thần mà nó chiếu tới, nếu có. */
+export function lightPath(map: LevelMap, s: GameState, id: string): { points: { x: number; y: number }[]; eye: string | null } {
+  const src = map.barriers[id]
+  if (src?.kind !== 'light') return { points: [], eye: null }
+  const o = opticsOf(map), W = map.tiles[0]!.length, at = (x: number, y: number) => ({ x: x + 0.5, y: y + 0.5 }), points = [at(src.x, src.y)]
+  let [dx, dy]: [number, number] = [...HEADING[src.dir]], { x, y } = src
+  for (let n = 0; n < 400; n++) {
+    x += dx; y += dy
+    const cell = y * W + x, door = o.doors.get(cell)
+    if (!map.tiles[y] || x < 0 || x >= W || map.tiles[y]![x] === '#' || (door !== undefined && s.barriers[door]! < 0.5) || s.crates.some((c) => !c.lost && Math.abs(c.x - x - 0.5) < 0.5 && y + 0.5 > c.y - 1 && y + 0.5 < c.y)) {
+      points.push({ x: x + 0.5 - dx * 0.5, y: y + 0.5 - dy * 0.5 }); return { points, eye: null }
+    }
+    const eye = o.eyes.get(cell)
+    if (eye !== undefined) { points.push(at(x, y)); return { points, eye } }
+    const mid = o.mirrors.get(cell), m = mid === undefined ? undefined : map.barriers[mid]
+    if (m?.kind !== 'mirror') continue
+    const on = s.signals[mid!]?.on ?? false
+    if (m.idle && !on) continue
+    const slash = m.idle ? m.at === '/' : (m.at === '/') !== on
+    ;[dx, dy] = slash ? [-dy, -dx] : [dy, dx]
+    points.push(at(x, y))
+  }
+  return { points, eye: null }
+}
+
 function readSensors(map: LevelMap, s: GameState, events: GameEvent[]): void {
+  const lit = new Set<string | null>()
+  for (const id of opticsOf(map).lights) lit.add(lightPath(map, s, id).eye)
   for (const [id, q] of Object.entries(map.sensors)) {
-    if (q.kind === 'plate') {
+    if (q.kind === 'eye') {
+      const on = lit.has(id)
+      if (on !== s.held[id]!.length > 0) events.push({ type: 'sensor', id, on })
+      s.held[id] = on ? ['light'] : []
+    } else if (q.kind === 'lever' && q.flip) {
+      // Bước tới là gạt sang chiều kia; phải rời ra rồi quay lại mới gạt được lần nữa.
+      const by = s.players.filter((p) => !p.dead && p.grounded && Math.abs(p.x - q.x) < C.LEVER_REACH && Math.abs(p.y - q.y) < 0.1).map((p) => p.role)
+      if (by.length && !s.held[id]!.length) { s.levers[id] = !s.levers[id]; events.push({ type: 'sensor', id, on: true }) }
+      if (by.length || !s.players.some((p) => Math.abs(p.x - q.x) < C.LEVER_REACH + 0.4 && Math.abs(p.y - q.y) < 3)) s.held[id] = by
+    } else if (q.kind === 'plate') {
       const by: string[] = s.players.filter((p) => p.grounded && Math.abs(p.x - q.x) < C.PLATE_REACH && Math.abs(p.y - q.y) < 0.1).map((p) => p.role)
       if (q.crates && s.crates.some((c) => !c.lost && Math.abs(c.x - q.x) < C.PLATE_REACH && Math.abs(c.y - q.y) < 0.1)) by.push('crate')
       if (by.length > 0 !== s.held[id]!.length > 0) events.push({ type: 'sensor', id, on: by.length > 0 })
@@ -222,7 +279,14 @@ export function stepPuzzle(
   let changed = false
   for (const [id, b] of list) {
     if (b.kind !== 'door' && b.kind !== 'bridge') continue
-    const was = s.barriers[id]!, on = s.signals[id]?.on ?? false
+    const was = s.barriers[id]!
+    let on = s.signals[id]?.on ?? false
+    if (b.kind === 'bridge' && b.crumble) {
+      const m = s.movers[id]!
+      if (m.wait) m.wait--
+      else if (s.players.some((p) => p.grounded && Math.abs(p.y - b.y) < EPS && p.x + HALF > b.x && p.x - HALF < b.x + b.w)) m.wait = C.CRUMBLE_HOLD + C.CRUMBLE_GONE
+      on = !m.wait || m.wait > C.CRUMBLE_GONE
+    }
     let now = Math.min(1, Math.max(0, was + (on ? 1 : -1) / C.DOOR_TICKS))
     // Cửa không nghiền: còn người hoặc hộp ở giữa thì chờ.
     if (b.kind === 'door' && was >= 0.5 && now < 0.5 && (s.players.some((p) => overlapsBox(p, b.x, b.y, b.x + b.w, b.y + b.h))
@@ -240,6 +304,7 @@ export function stepPuzzle(
     aims[id] = Math.min(1, Math.max(0, 0.5 + (load(map, s, id) - mean) * (all.length / 2)))
   }
   for (const [id, b] of list) {
+    if (b.kind === 'ramp') { const slope = -b.rise / b.w; w.planks.push({ x: b.x, w: b.w, px: b.x, y: b.y, slope, was: slope }); continue }
     if (b.kind === 'seesaw') {
       const m = s.movers[id]!, was = plankOf(b, m.at), on = s.players.filter((p) => p.grounded && p.x > b.x && p.x < b.x + b.w && Math.abs(p.y - plankY(was, p.x)) < 0.05)
       const turn = on.reduce((n, p) => n + (p.x - was.px) / (b.w / 2), 0), lean = on.length ? Math.min(0.5, Math.max(-0.5, turn)) : m.wait ? m.dir * 0.5 : 0, aim = s.signals[id]?.on ? 0.5 : 0.5 + lean, rate = (on.length === 1 ? 3 : 1) * C.DT // đứng lệch nửa cánh là nghiêng hẳn; chỉ có một người thì đổ rất nhanh, nên một mình không qua được
@@ -254,11 +319,17 @@ export function stepPuzzle(
       continue
     }
     if (b.kind !== 'mover') continue
-    const m = s.movers[id]!, from = moverPos(b, m.at), stepSize = ((b.speed ?? C.MOVER_SPEED) * C.DT) / Math.hypot(b.to.x - b.x, b.to.y - b.y)
+    const m = s.movers[id]!, from = moverPos(b, m.at), stepSize = b.swing ? C.DT / b.swing.seconds : ((b.speed ?? C.MOVER_SPEED) * C.DT) / Math.hypot(b.to.x - b.x, b.to.y - b.y)
     const riders = s.players.filter((p) => p.grounded && Math.abs(p.y - from.y) < EPS && p.x + HALF > from.x + EPS && p.x - HALF < from.x + b.w - EPS)
     const rule = s.signals[id], powered = rule?.on ?? false
     if (b.scale) { const aim = aims[id] ?? m.at; m.at = Math.abs(aim - m.at) <= stepSize ? aim : m.at + Math.sign(aim - m.at) * stepSize }
-    else if (b.loop) {
+    else if (b.swing) {
+      const { lo, hi } = b.swing
+      if (s.signals[id + '.hook']?.on) { m.at = Math.max(0, m.at - stepSize); m.dir = 1; m.wait = 0 }
+      else if (m.at < lo) m.at += stepSize
+      else if (m.wait > 0) m.wait--
+      else { m.at = Math.min(hi, Math.max(lo, m.at + m.dir * stepSize)); if (m.at === lo || m.at === hi) { m.dir = m.at === hi ? -1 : 1; m.wait = C.SWING_WAIT } }
+    } else if (b.loop) {
       // Không có luật nào điều khiển thì nền luôn chạy.
       if (!rule || powered) {
         if (m.wait > 0) m.wait--

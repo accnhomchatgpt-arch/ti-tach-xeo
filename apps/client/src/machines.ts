@@ -1,9 +1,9 @@
 import type Phaser from 'phaser'
-import { aboard, beamBox, evaluate, moverPos, plankOf, plankY, ROLES, sensorsOf, type GameState, type LevelMap, type Role } from '@trio/game-core'
+import { aboard, beamBox, CRUMBLE_GONE, evaluate, lightPath, moverPos, plankOf, plankY, ROLES, sensorsOf, type GameState, type LevelMap, type Role } from '@trio/game-core'
 import { COLOR, T } from './scene.ts'
 
 /** Màu cho cửa và cầu không gắn với nguyên tố nào, tránh màu của ba nhân vật. */
-const PLAIN = [0x9a5be8, 0xff7ac0, 0x14b3a4, 0xb5793a, 0x5b62d6, 0xe0559b], LASER = 0xd63bff, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
+const PLAIN = [0x9a5be8, 0xff7ac0, 0x14b3a4, 0xb5793a, 0x5b62d6, 0xe0559b], LASER = 0xd63bff, LIGHT = 0xffd84a, STONE = 0xd8c3a0, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
 type Paint = (key: string, w: number, h: number, px: number, fn: (c: CanvasRenderingContext2D) => void) => void
 
 /** Hình các cơ chế, vẽ trắng xám để nhuộm màu theo đường dây. */
@@ -23,6 +23,9 @@ export function paintMachines(paint: Paint) {
   paint('m-cloth', 1.2, 0.9, 80, (c) => { c.lineJoin = 'round'; c.beginPath(); c.moveTo(0.06, 0.08); c.quadraticCurveTo(0.6, 0.02, 1.12, 0.42); c.quadraticCurveTo(0.6, 0.62, 0.06, 0.82); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = '#23315c'; c.lineWidth = 0.07; c.stroke() })
   paint('m-badge', 1, 1.2, 80, (c) => { c.beginPath(); c.moveTo(0.35, 0.9); c.lineTo(0.5, 1.14); c.lineTo(0.65, 0.9); c.closePath(); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.46, 0, 7); c.fill() })
   paint('m-lamp', 1, 1, 80, (c) => { box(c, 0.08, 0.08, 0.84, 0.84, 0.24, '#ffffff'); c.beginPath(); c.arc(0.5, 0.5, 0.22, 0, 7); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.13, 0, 7); c.fillStyle = '#ffffff'; c.fill() })
+  paint('m-sun', 1, 1, 80, (c) => { box(c, 0.08, 0.08, 0.84, 0.84, 0.24, '#fff6d8'); c.beginPath(); c.arc(0.5, 0.5, 0.26, 0, 7); c.fillStyle = '#ffc93c'; c.fill(); c.strokeStyle = '#3a2a4a'; c.lineWidth = 0.05; c.stroke(); c.beginPath(); c.arc(0.44, 0.44, 0.08, 0, 7); c.fillStyle = '#ffffff'; c.fill() })
+  paint('m-eye', 1, 1, 80, (c) => { c.beginPath(); c.arc(0.5, 0.5, 0.42, 0, 7); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = '#3a2a4a'; c.lineWidth = 0.07; c.stroke(); c.beginPath(); c.ellipse(0.5, 0.5, 0.3, 0.19, 0, 0, 7); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.1, 0, 7); c.fillStyle = '#ffffff'; c.fill() })
+  paint('m-mirror', 0.4, 1.5, 80, (c) => { box(c, 0.06, 0.05, 0.28, 1.4, 0.12, '#ffffff'); c.beginPath(); c.roundRect(0.13, 0.15, 0.14, 1.2, 0.06); c.fillStyle = '#dff6ff'; c.fill(); c.fillStyle = '#7fc9ea'; c.fillRect(0.13, 0.6, 0.14, 0.3); c.beginPath(); c.arc(0.2, 0.75, 0.1, 0, 7); c.fillStyle = '#3a2a4a'; c.fill() })
   paint('m-crate', 1, 1, 80, (c) => {
     box(c, 0.03, 0.03, 0.94, 0.94, 0.08, '#d99b4e', '#6b3d15'); c.strokeStyle = '#8a551f'; c.lineWidth = 0.13; c.beginPath(); c.moveTo(0.17, 0.83); c.lineTo(0.83, 0.17); c.stroke()
     c.strokeStyle = '#e8b063'; c.lineWidth = 0.13; c.strokeRect(0.12, 0.12, 0.76, 0.76); c.strokeStyle = '#6b3d15'; c.lineWidth = 0.03; c.strokeRect(0.19, 0.19, 0.62, 0.62)
@@ -40,6 +43,8 @@ export class Machines {
   private doors = new Map<string, Phaser.GameObjects.Image[]>()
   private decks = new Map<string, Phaser.GameObjects.Image>()
   private crates: Phaser.GameObjects.Image[] = []
+  private mirrors = new Map<string, Phaser.GameObjects.Image>()
+  private eyes = new Map<string, Phaser.GameObjects.Image>()
   private targets = new Map<string, string[]>()
   private flags: Phaser.GameObjects.Image[] = []
   private ceilings: { ids: string[]; top: number }[] = []
@@ -59,14 +64,14 @@ export class Machines {
     for (const i of this.images) i.destroy()
     for (const n of this.notes) n.text.destroy()
     this.images = []; this.crates = []; this.notes = []; this.flags = []; this.ceilings = []
-    this.plain = Object.entries(map.barriers).filter(([id, b]) => (b.kind === 'door' || b.kind === 'bridge') && !COLOR[id.split('.')[1] as Role]).map(([id]) => id)
+    this.plain = Object.entries(map.barriers).filter(([id, b]) => (b.kind === 'door' || b.kind === 'mirror' || (b.kind === 'bridge' && !b.crumble)) && !COLOR[id.split('.')[1] as Role]).map(([id]) => id)
     const note = (size: number, at: (s: GameState) => { x: number; y: number; text: string }) => this.notes.push({ at, text: this.scene.add.text(0, 0, '', { fontFamily: "'Baloo 2 Variable', 'Segoe UI', system-ui, sans-serif", fontStyle: '800', fontSize: size, color: '#ffffff', stroke: '#23315c', strokeThickness: 6 }).setOrigin(0.5).setDepth(4) })
-    for (const m of [this.plates, this.sticks, this.doors, this.decks, this.targets]) m.clear()
+    for (const m of [this.plates, this.sticks, this.doors, this.decks, this.targets, this.mirrors, this.eyes]) m.clear()
     const add = (x: number, y: number, key: string, w: number, h: number, ox = 0.5, oy = 1) => { const i = this.scene.add.image(x * T, y * T, key).setOrigin(ox, oy).setDisplaySize(w * T, h * T); this.images.push(i); return i }
 
     const need: Record<string, string> = {}
     const wire = (from: { id: string; by?: string }[], to: string) => { for (const s of from) { if (s.by) need[s.id] = s.by; const l = this.targets.get(s.id) ?? []; if (!l.includes(to)) l.push(to); this.targets.set(s.id, l) } }
-    for (const s of map.signals) { const id = s.id.replace(/\.auto$/, ''); if (map.barriers[id]) wire(sensorsOf(s.when, map), id) }
+    for (const s of map.signals) { const id = s.id.replace(/\.(auto|hook)$/, ''); if (map.barriers[id]) wire(sensorsOf(s.when, map), id) }
     if (map.escape) wire(sensorsOf(map.escape.when, map), 'escape')
 
     for (const [id, b] of Object.entries(map.barriers)) {
@@ -78,12 +83,15 @@ export class Machines {
         add(x, y, 'm-lamp', 0.9, 0.9, 0.5, 0.5).setTint(b.element ? COLOR[b.element] : LASER).setDepth(2)
         continue
       }
-      if (b.kind === 'seesaw') continue
+      if (b.kind === 'seesaw' || b.kind === 'ramp') continue
+      if (b.kind === 'light') { add(b.x + 0.5, b.y + 0.5, 'm-sun', 1.1, 1.1, 0.5, 0.5).setDepth(4); continue }
+      if (b.kind === 'mirror') { this.mirrors.set(id, add(b.x + 0.5, b.y + 0.5, 'm-mirror', 0.4, 1.5, 0.5, 0.5).setTint(color).setDepth(4)); continue }
       const cells = b.kind === 'door' ? b.h : b.w
-      this.doors.set(id, Array.from({ length: cells }, (_, n) => b.kind === 'door' ? add(b.x + 0.5, b.y, 'm-door', 1, 1, 0.5, 0).setTint(color).setDepth(1).setData('n', n) : add(b.x + n, b.y - 0.04, 'm-bridge', 1, 0.4, 0, 0).setTint(color).setDepth(2)))
+      this.doors.set(id, Array.from({ length: cells }, (_, n) => b.kind === 'door' ? add(b.x + 0.5, b.y, 'm-door', 1, 1, 0.5, 0).setTint(color).setDepth(1).setData('n', n) : add(b.x + n, b.y - 0.04, 'm-bridge', 1, 0.4, 0, 0).setTint(b.crumble ? STONE : color).setDepth(2)))
     }
     for (const [id, q] of Object.entries(map.sensors)) {
       const color = this.colorOf(id), alpha = this.targets.has(id) ? 1 : 0.5
+      if (q.kind === 'eye') { this.eyes.set(id, add(q.x, q.y - 0.5, 'm-eye', 1, 1, 0.5, 0.5).setTint(color).setDepth(4)); continue }
       if (q.kind === 'plate') this.plates.set(id, add(q.x, q.y + 0.08, 'm-plate', 1.4, 0.4).setTint(color).setAlpha(alpha).setDepth(1))
       else { this.sticks.set(id, add(q.x, q.y - 0.1, 'm-stick', 0.4, 1, 0.5, 0.95).setTint(color).setAlpha(alpha).setDepth(1)); add(q.x, q.y + 0.06, 'm-base', 1, 0.4).setAlpha(alpha).setDepth(1) }
       // Nút chỉ nhận một nhân vật thì có biểu tượng nguyên tố phía trên.
@@ -106,12 +114,17 @@ export class Machines {
       groups.set(b.scale, [...(groups.get(b.scale) ?? []), id])
       note(26, (st) => { const p = moverPos(b, st.movers[id]!.at); return { x: p.x + b.w / 2, y: p.y + 0.85, text: String(aboard(map, st, id) + (b.weight ?? 0)) } })
     }
-    for (const ids of groups.values()) this.ceilings.push({ ids, top: Math.max(...ids.map((id) => { const b = map.barriers[id]!; let y = Math.floor(b.y) - 1; while (y > 0 && map.tiles[y - 1]?.[Math.floor(b.x + b.w / 2)] !== '#') y--; return Math.max(y, b.y - 9) })) + 0.3 })
+    for (const ids of groups.values()) this.ceilings.push({ ids, top: Math.max(...ids.map((id) => { const b = map.barriers[id]!; if (b.kind !== 'mover') return 0; let y = Math.floor(b.y) - 1; while (y > 0 && map.tiles[y - 1]?.[Math.floor(b.x + b.w / 2)] !== '#') y--; return Math.max(y, b.y - 9) })) + 0.3 })
     // Đường ray của thang máy, nền di chuyển, và giới hạn đẩy hộp.
     const g = this.back.clear()
-    for (const b of Object.values(map.barriers)) if (b.kind === 'mover' && !b.scale) {
+    for (const b of Object.values(map.barriers)) if (b.kind === 'mover' && !b.scale && !b.swing) {
       const ends = b.x === b.to.x ? [0.35, b.w - 0.35].map((d) => [b.x + d, b.y, b.x + d, b.to.y]) : [[b.x + b.w / 2, b.y + 0.35, b.to.x + b.w / 2, b.to.y + 0.35]]
       for (const [x0, y0, x1, y1] of ends as number[][]) { g.lineStyle(5, 0x6b3d15, 0.35).lineBetween(x0! * T, y0! * T, x1! * T, y1! * T); g.lineStyle(2, 0xfff3d6, 0.6).lineBetween(x0! * T, y0! * T, x1! * T, y1! * T) }
+    }
+    // Dốc: một khối đất hình tam giác, có cỏ trên mặt.
+    for (const b of Object.values(map.barriers)) if (b.kind === 'ramp') {
+      const x0 = b.x * T, x1 = (b.x + b.w) * T, y0 = b.y * T, y1 = (b.y - b.rise) * T, base = Math.max(y0, y1), slab = (up: number, down: number, color: number) => g.fillStyle(color, 1).beginPath().moveTo(x0, y0 + up * T).lineTo(x1, y1 + up * T).lineTo(x1, Math.min(base, y1 + down * T)).lineTo(x0, Math.min(base, y0 + down * T)).closePath().fillPath()
+      slab(0, 99, 0xd59c58); slab(0, 0.24, 0x3f9e3f); slab(0, 0.11, 0x7ed957)
     }
     for (const c of map.crates) if (c.min !== undefined && c.max !== undefined) for (const x of [c.min - 0.5, c.max + 0.5]) g.fillStyle(0x6b3d15, 1).fillRoundedRect((x - 0.09) * T, (c.y - 0.16) * T, 0.18 * T, 0.2 * T, 3)
   }
@@ -124,12 +137,18 @@ export class Machines {
         // Cửa rút dần lên trần, chừa lại một mẩu để vẫn thấy cửa ở đâu.
         const h = Math.max(0.3, b.h * (1 - on)) / list.length
         for (const [n, i] of list.entries()) i.setPosition((b.x + 0.5) * T, (b.y + n * h) * T).setDisplaySize(T, h * T + 0.5)
+      } else if (b.kind === 'bridge' && b.crumble) {
+        // Đang rung: sắp mất. Mất rồi thì còn vệt mờ cho biết chỗ nó sẽ hiện lại.
+        const shake = s.movers[id]!.wait > CRUMBLE_GONE
+        for (const [n, i] of list.entries()) i.setAlpha(on > 0.5 ? 1 : 0.18).setPosition((b.x + n + (shake ? Math.sin(now * 55 + n * 2) * 0.05 : 0)) * T, (b.y - 0.04 + (shake ? Math.cos(now * 47 + n) * 0.04 : 0)) * T)
       } else for (const [n, i] of list.entries()) i.setAlpha(on > 0 ? 0.35 + on * 0.65 : 0.16 + Math.sin(now * 2 + n) * 0.04).setDisplaySize((on > 0 ? 1 : 0.55) * T, 0.4 * T)
     }
     for (const [id, i] of this.decks) { const b = map.barriers[id]!; if (b.kind === 'mover') { const p = moverPos(b, mix(q.movers[id]!.at, s.movers[id]!.at)); i.setPosition(p.x * T, p.y * T) } }
     this.drawBig(map, s, mix, q, now)
     for (const [id, i] of this.plates) { const sq = map.sensors[id]!; i.setY((sq.y + (s.held[id]!.length ? 0.2 : 0.08)) * T) }
     for (const [id, i] of this.sticks) i.setRotation(s.levers[id] ? 0.6 : -0.6)
+    for (const [id, i] of this.mirrors) { const m = map.barriers[id]!; if (m.kind !== 'mirror') continue; const on = s.signals[id]?.on ?? false, flat = m.idle && !on, slash = m.idle ? m.at === '/' : (m.at === '/') !== on, to = flat ? 0 : slash ? Math.PI / 4 : -Math.PI / 4; i.setRotation(i.rotation + (to - i.rotation) * 0.25).setAlpha(flat ? 0.6 : 1) }
+    for (const [id, i] of this.eyes) i.setDisplaySize(T * (s.held[id]!.length ? 1.2 : 1), T * (s.held[id]!.length ? 1.2 : 1))
     this.crates.forEach((i, n) => { const c = s.crates[n]!, d = q.crates[n]!; i.setVisible(!c.lost).setPosition(mix(d.x, c.x) * T, mix(d.y, c.y) * T) })
 
     for (const n of this.notes) { const { x, y, text } = n.at(s); n.text.setPosition(x * T, y * T); if (n.text.text !== text) n.text.setText(text) }
@@ -143,8 +162,8 @@ export class Machines {
       const from = map.sensors[id]!, faint = from.kind === 'lever'
       for (const t of list) {
         const b = map.barriers[t]
-        if (!b || b.kind === 'beam') continue
-        const p = b.kind === 'mover' ? moverPos(b, s.movers[t]!.at) : b, tx = p.x + b.w / 2, ty = b.kind === 'door' ? b.y + 0.4 : p.y + 0.15
+        if (!b || b.kind === 'beam' || b.kind === 'light' || b.kind === 'ramp') continue
+        const p = b.kind === 'mover' ? moverPos(b, s.movers[t]!.at) : b, tx = p.x + (b.kind === 'mirror' ? 1 : b.w) / 2, ty = b.kind === 'door' ? b.y + 0.4 : p.y + 0.15
         const fx = from.x, fy = from.y - 0.05, len = Math.hypot(tx - fx, ty - fy)
         g.lineStyle(4, this.barrierColor(t), faint ? 0.35 : 0.85)
         for (let d = (now * 2.4) % 0.7 - 0.7; d < len; d += 0.7) { const a = Math.max(0, d) / len, e = Math.min(len, d + 0.35) / len; if (e > a) g.lineBetween((fx + (tx - fx) * a) * T, (fy + (ty - fy) * a) * T, (fx + (tx - fx) * e) * T, (fy + (ty - fy) * e) * T) }
@@ -157,7 +176,7 @@ export class Machines {
     this.flags.forEach((f, n) => { const on = s.flag >= n, spot = map.flags![n]!; f.setTint(on ? 0xffc93c : 0xb8c0cc).setY((spot.y - (on ? 2.05 : 0.65)) * T).setScale(f.scaleY * (on ? 1 + Math.sin(now * 5 + n) * 0.06 : 0.8), f.scaleY) })
     const g = this.boards.clear()
     for (const { ids, top } of this.ceilings) {
-      const at = ids.map((id) => { const b = map.barriers[id]!; const p = b.kind === 'mover' ? moverPos(b, mix(q.movers[id]!.at, s.movers[id]!.at)) : b; return { x: p.x + b.w / 2, y: p.y, w: b.w } })
+      const at = ids.map((id) => { const b = map.barriers[id]!; if (b.kind !== 'mover') return { x: 0, y: 0, w: 0 }; const p = moverPos(b, mix(q.movers[id]!.at, s.movers[id]!.at)); return { x: p.x + b.w / 2, y: p.y, w: b.w } })
       for (const [w, c] of [[7, 0x3a2a4a], [3, 0xe8c27a]] as const) {
         g.lineStyle(w, c, 1).lineBetween(at[0]!.x * T, top * T, at.at(-1)!.x * T, top * T)
         for (const p of at) { g.lineBetween(p.x * T, top * T, p.x * T, (p.y - 1.9) * T); for (const d of [-1, 1]) g.lineBetween(p.x * T, (p.y - 1.9) * T, (p.x + d * (p.w / 2 - 0.2)) * T, p.y * T) }
@@ -170,6 +189,12 @@ export class Machines {
       g.fillStyle(0x3a2a4a, 1).fillTriangle(k.px * T, (b.y + 0.2) * T, (k.px - 1) * T, (b.y + 2) * T, (k.px + 1) * T, (b.y + 2) * T)
       slab(0, 0.46, 0, 0x6b3d15); slab(0.06, 0.38, 0.06, 0xf2b13c); slab(0.08, 0.16, 0.1, 0xffe08a)
       g.fillStyle(0x3a2a4a, 1).fillCircle(k.px * T, (b.y + 0.25) * T, 0.3 * T).fillStyle(locked ? 0x7ed957 : 0xffffff, 1).fillCircle(k.px * T, (b.y + 0.25) * T, 0.17 * T)
+    }
+    for (const [id, b] of Object.entries(map.barriers)) if (b.kind === 'mover' && b.swing) {
+      const p = moverPos(b, mix(q.movers[id]!.at, s.movers[id]!.at)), px = b.swing.x * T, py = b.swing.y * T, tx = (p.x + b.w / 2) * T, ty = (p.y - 2) * T
+      for (const [w, c] of [[8, 0x3a2a4a], [4, 0xe8c27a]] as const) { g.lineStyle(w, c, 1).lineBetween(px, py, tx, ty); for (const d of [0.15, b.w - 0.15]) g.lineBetween(tx, ty, (p.x + d) * T, p.y * T) }
+      const len = Math.hypot(tx - px, ty - py); for (let d = 12; d < len; d += 16) g.fillStyle(0x3a2a4a, 0.55).fillCircle(px + (tx - px) * d / len, py + (ty - py) * d / len, 3)
+      g.fillStyle(0x3a2a4a, 1).fillCircle(px, py, 0.4 * T).fillStyle(0xf2b13c, 1).fillCircle(px, py, 0.26 * T)
     }
     // Đèn nhịp: vòng vơi dần cho biết còn bao lâu để các bạn nhấn theo.
     for (const r of map.signals) if (r.mode === 'pulse') for (const { id } of sensorsOf(r.when, map)) {
@@ -188,6 +213,13 @@ export class Machines {
   }
 
   private drawBeams(map: LevelMap, s: GameState, g: Phaser.GameObjects.Graphics, now: number) {
+    // Ánh sáng vàng hiền: vệt mảnh và êm, có hạt chạy theo chiều tia, khác hẳn tia nguy hiểm.
+    for (const [id, b] of Object.entries(map.barriers)) if (b.kind === 'light') {
+      const { points: p } = lightPath(map, s, id)
+      for (const [w, a] of [[16, 0.2], [7, 0.6]] as const) { g.lineStyle(w, LIGHT, a); for (let i = 1; i < p.length; i++) g.lineBetween(p[i - 1]!.x * T, p[i - 1]!.y * T, p[i]!.x * T, p[i]!.y * T) }
+      g.fillStyle(0xffffff, 0.95)
+      for (let i = 1, far = 0; i < p.length; i++) { const u = p[i - 1]!, v = p[i]!, len = Math.hypot(v.x - u.x, v.y - u.y); for (let d = (((now * 6 - far) % 2.5) + 2.5) % 2.5; d < len; d += 2.5) g.fillCircle((u.x + (v.x - u.x) * d / len) * T, (u.y + (v.y - u.y) * d / len) * T, 3.5); far += len }
+    }
     for (const [id, b] of Object.entries(map.barriers)) {
       if (b.kind !== 'beam') continue
       const color = b.element ? COLOR[b.element] : LASER, z = beamBox(map, s, id)

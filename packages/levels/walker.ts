@@ -29,7 +29,7 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12) => {
   for (const v of Object.values(s.levers)) k += v ? 1 : 0
   for (const v of Object.values(s.barriers)) k += v >= 0.5 ? 1 : 0
   for (const v of Object.values(s.signals)) k += v.on ? 1 : 0
-  for (const v of Object.values(s.movers)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}`
+  for (const [id, v] of Object.entries(s.movers)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
   for (const c of s.crates) k += `;${Math.round(c.x * 2)},${Math.round(c.y)}`
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
 }
@@ -124,7 +124,7 @@ export class Script {
     if (typeof to !== 'string') return to
     const q = to === 'exit' ? this.map.exits.find((e) => e.role === role) : this.map.sensors[to]
     if (!q) throw new Error(`không có "${to}"`)
-    return { x: q.x, y: q.y, near: to === 'exit' ? 0.4 : 0.35, ...(this.map.sensors[to]?.kind === 'lever' && { done: (s: GameState) => s.levers[to]! }) }
+    return { x: q.x, y: q.y, near: to === 'exit' ? 0.4 : 0.35, ...(this.map.sensors[to]?.kind === 'lever' && { done: ((was) => (s: GameState) => s.levers[to] !== was)(this.map.sensors[to]!.flip ? this.state.levers[to]! : false) }) }
   }
   /** Mọi người trong `plan` cùng đi tới chỗ của mình; ai tới rồi thì đứng yên. */
   /** Đường bị chặn thì chờ thêm chút rồi thử lại (canh nhịp, chờ cửa), tối đa ngần này lần. */

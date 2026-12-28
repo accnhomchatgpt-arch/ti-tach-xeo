@@ -43,6 +43,11 @@ export const LEVER_REACH = 0.5
 export const MOVER_SPEED = 4
 /** Nền chạy qua lại dừng ở mỗi đầu từng này nhịp. */
 export const MOVER_WAIT = 60
+/** Ghế xích đu dừng lại ở mỗi đầu từng này nhịp. */
+export const SWING_WAIT = 24
+/** Nền biến mất: còn đứng được chừng này nhịp sau khi giẫm, rồi mất chừng này nhịp. */
+export const CRUMBLE_HOLD = 48
+export const CRUMBLE_GONE = 120
 export const PUSH_SPEED = 3
 /** Hộp rơi xuống hồ thì trở về chỗ cũ sau từng này nhịp. */
 export const CRATE_RETURN_TICKS = 60

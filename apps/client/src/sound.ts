@@ -3,7 +3,7 @@ import { renderSong, SONGS, type SongId } from './music.ts'
 
 /** Tiếng động suy ra từ hình đang hiện, không phải sự kiện của luật chơi. */
 export type Cue = 'step' | 'climb' | 'push' | 'thud' | 'lift' | 'tick' | 'click' | 'join' | 'go'
-export type Machine = 'door' | 'bridge' | 'mover' | 'plate' | 'lever' | undefined
+export type Machine = 'door' | 'bridge' | 'mover' | 'plate' | 'lever' | 'eye' | 'mirror' | undefined
 /** Gam ngũ cung, hợp với cả hai bản nhạc nên tiếng nhặt đồ nghe như một phần của bài. */
 const SCALE = [784, 880, 988, 1175, 1319, 1568, 1760]
 

@@ -1,5 +1,5 @@
 import { DIED_TICKS, FLAG_REACH, FOG_RELIEF, RESETTING_TICKS } from './constants.ts'
-import { createPuzzle } from './puzzle.ts'
+import { createPuzzle, evaluate } from './puzzle.ts'
 import { simulate, type Inputs } from './step.ts'
 import type { GameEvent, GameState, LevelMap, LevelPhase, Role } from './types.ts'
 
@@ -45,7 +45,7 @@ function resetLevel(map: LevelMap, state: GameState): void {
 
 /** Cờ sáng khi cả đội cùng đứng vững quanh nó. Chụp lại cả màn, chỉ dừng người lại. */
 function raiseFlag(map: LevelMap, state: GameState, events: GameEvent[]): void {
-  const n = map.flags!.findLastIndex((f) => state.players.every((p) => p.grounded && !p.dead && Math.abs(p.x - f.x) < FLAG_REACH && Math.abs(p.y - f.y) < 1.1))
+  const n = map.flags!.findLastIndex((f) => (!f.when || evaluate(f.when, map, state)) && state.players.every((p) => p.grounded && !p.dead && Math.abs(p.x - f.x) < FLAG_REACH && Math.abs(p.y - f.y) < 1.1))
   if (n <= state.flag) return
   state.flag = n
   if (state.fog !== null) state.fog = Math.max(state.fog, map.flags![n]!.y + FOG_RELIEF)

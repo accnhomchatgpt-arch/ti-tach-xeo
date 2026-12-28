@@ -2,16 +2,16 @@
 import { ropePath, type GameState, type PlayerState } from '@trio/game-core'
 import type { Script } from './walker.ts'
 
-type Solve = (s: Script, three: boolean) => void
-type Spot2 = [number, number]
-const who = (s: Script) => ['1', '2', '3'].slice(0, s.team.length)
+export type Solve = (s: Script, three: boolean) => void
+export type Spot2 = [number, number]
+export const who = (s: Script) => ['1', '2', '3'].slice(0, s.team.length)
 /** Từng người đi tới chỗ của mình, những người còn lại ghì dây. */
-const hop = (s: Script, ...moves: [string, number, number][]) => { for (const [w, x, y] of moves) s.brace(...who(s).filter((o) => o !== w)).go({ [w]: { x, y, near: s.near } }) }
+export const hop = (s: Script, ...moves: [string, number, number][]) => { for (const [w, x, y] of moves) s.brace(...who(s).filter((o) => o !== w)).go({ [w]: { x, y, near: s.near } }) }
 /**
  * Cả đội nối dây đi qua một dãy chỗ đứng. Máy tự xếp lượt (duyệt theo chiều rộng) sao cho lúc nào dây cũng đủ dài,
  * mỗi lượt một người sang chỗ kế bên. `goal` là chỗ dừng của từng người, mặc định cả đội tới chỗ cuối.
  */
-function caravan(s: Script, spots: Spot2[], goal = who(s).map(() => spots.length - 1)) {
+export function caravan(s: Script, spots: Spot2[], goal = who(s).map(() => spots.length - 1)) {
   if (s.skip >= 0) return
   const L = s.map.rope! - 0.12, n = s.team.length, waist = ([x, y]: Spot2) => ({ x, y: y - 0.7 })
   const len = (a: Spot2, b: Spot2) => { const p = ropePath(s.map, waist(a), waist(b), L * 2); return p ? p.slice(1).reduce((d, q, i) => d + Math.hypot(q.x - p[i]!.x, q.y - p[i]!.y), 0) : Infinity }
@@ -35,14 +35,14 @@ function caravan(s: Script, spots: Spot2[], goal = who(s).map(() => spots.length
   throw new Error(`dây quá ngắn cho đoạn ${JSON.stringify(spots)}; từ ${start}`)
 }
 /** Ra cửa khi đang nối dây: cả đội tới chỗ `x` trước cửa, rồi từng người vào cửa của mình. */
-function leave(s: Script, x: number, y: number) {
+export function leave(s: Script, x: number, y: number) {
   s.press(Object.fromEntries(who(s).map((w) => [w, 'R'])), () => s.team.every((r) => s.at(r).x > x), 6).press({}, () => s.team.every((r) => Math.abs(s.at(r).vx) < 0.01))
   const out = s.map.exits.map((e) => e.x).sort((p, q) => p - q), spots: Spot2[] = [[x + 0.5, y], ...out.filter((q) => q > x + 0.7).map((q): Spot2 => [q, y])]
   caravan(s, spots, s.team.map((r) => spots.reduce((best, [q], i) => (Math.abs(q - s.map.exits.find((e) => e.role === r)!.x) < 0.6 ? i : best), 0)))
   for (const w of who(s)) if (!s.won && !s.at(w).atExit) hop(s, [w, s.map.exits.find((e) => e.role === s.role(w))!.x, y])
 }
 /** Đứng ở vị trí `dx` tính từ mép trái của nền di chuyển. */
-const deck = (id: string, dx: number, near = 0.4) => (s: Script) => {
+export const deck = (id: string, dx: number, near = 0.4) => (s: Script) => {
   const at = (q: GameState) => { const b = s.map.barriers[id]!; if (b.kind !== 'mover') throw new Error(id); const k = q.movers[id]!.at; return { x: b.x + (b.to.x - b.x) * k + dx, y: b.y + (b.to.y - b.y) * k } }
   const o = at(s.state)
   return { ...o, done: (q: GameState, p: PlayerState) => { const t = at(q); return p.grounded && Math.abs(p.x - t.x) < near && Math.abs(p.y - t.y) < 0.05 && Math.abs(p.vx) < 0.01 } }

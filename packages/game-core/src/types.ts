@@ -29,11 +29,21 @@ export type Expr =
  */
 export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer' | 'pulse'; when: Expr; seconds?: number; holdSeconds?: number }
 
-export interface Sensor { kind: 'plate' | 'lever'; x: number; y: number; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
+/**
+ * plate: nút giẫm. lever: cần gạt một lần; có `flip` thì mỗi lần bước tới là đổi chiều.
+ * eye: mắt thần, coi như "được giữ" khi có ánh sáng chiếu vào ô của nó.
+ */
+export interface Sensor { kind: 'plate' | 'lever' | 'eye'; x: number; y: number; flip?: boolean; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
 export type Barrier =
-  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number }
+  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number; /** Cầu có sẵn, giẫm vào thì một lát sau biến mất rồi hiện lại. */ crumble?: boolean }
   /** Nền đứng được từ phía trên. Có `loop` thì chạy qua lại, không thì chạy tới `to` khi có tín hiệu và quay về khi mất. */
-  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean; /** Đĩa cân: các đĩa cùng tên nối với nhau, bên nặng hơn đi về phía `to`. */ scale?: string; /** Quả cân đặt sẵn trên đĩa. */ weight?: number }
+  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean; /** Đĩa cân: các đĩa cùng tên nối với nhau, bên nặng hơn đi về phía `to`. */ scale?: string; /** Quả cân đặt sẵn trên đĩa. */ weight?: number; /** Ghế xích đu theo cung tròn quanh trục (x, y), lệch tối đa `span` radian; bình thường đu giữa `lo` và `hi`, có tín hiệu `<tên>.hook` thì về hẳn đầu 0. */ swing?: { x: number; y: number; len: number; span: number; lo: number; hi: number; seconds: number } }
+  /** Dốc cố định: mặt dốc đi từ (x, y) tới (x + w, y - rise). Đứng được từ phía trên. */
+  | { kind: 'ramp'; x: number; y: number; w: number; rise: number }
+  /** Nguồn sáng ở giữa ô (x, y). Ánh sáng chiếu qua người, bị chặn bởi đất, cửa đóng và hộp. */
+  | { kind: 'light'; x: number; y: number; dir: 'left' | 'right' | 'down' | 'up' }
+  /** Gương trong ô (x, y), nghiêng theo `at`; có tín hiệu cùng tên thì xoay sang hướng kia. `idle`: chưa có tín hiệu thì ánh sáng đi thẳng qua. */
+  | { kind: 'mirror'; x: number; y: number; at: '/' | '\\'; idle?: boolean }
   /** Cầu bập bênh quanh trụ giữa; mỗi đầu lên xuống tối đa `drop` ô. Có tín hiệu cùng tên thì cầu bị khóa ngang. */
   | { kind: 'seesaw'; x: number; y: number; w: number; drop: number }
   /**
@@ -65,7 +75,7 @@ export interface LevelMap {
   areas?: Box[]
   view?: { w: number; h: number }
   /** Cờ lưu của cả đội, theo thứ tự. Sáng khi cả đội cùng đứng gần; có người gặp nạn thì cả đội về cờ gần nhất. */
-  flags?: { x: number; y: number }[]
+  flags?: { x: number; y: number; /** Chỉ sáng được khi điều kiện này đúng. */ when?: Expr }[]
   /** Khói dâng từ hàng `from` lên hàng `to`, `speed` ô mỗi giây, bắt đầu khi điều kiện đúng. Chạm khói là gặp nạn. */
   fog?: { when: Expr; from: number; to: number; speed: number }
   /** Khi điều kiện đúng lần đầu, cả đội có `seconds` giây để thoát; hết giờ thì làm lại màn. */

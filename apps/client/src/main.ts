@@ -21,7 +21,7 @@ const settings = loadSettings(), keys = loadKeys()
 const sound = new Sound()
 let touch = matchMedia('(pointer: coarse)').matches
 
-const downBtn = $('btn-down')
+const downBtn = $('btn-down'), mapBtn = $('map-btn')
 const controls = new Controls(keys, { dirZone: $('dir-zone'), jumpZone: $('jump-zone'), left: $('btn-left'), right: $('btn-right'), jump: $('btn-jump'), down: downBtn })
 
 const clock = (ticks: number) => { const s = Math.floor(ticks / TICK_RATE); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
@@ -81,7 +81,7 @@ const mineToHear = (role: Role) => (view === 'solo' && !touch) || role === contr
 const tune = (s?: GameState) => { const play = view === 'solo' || view === 'match'; sound.music(play && (levelId === 'lab' || (levelId !== 'temple' && ORDER.indexOf(levelId) % 2 === 0)) ? 'lab' : 'temple', (play && scene.paused) || s?.phase === 'LEVEL_COMPLETE', play && s?.phase === 'PLAYING' && s.escape > 0) }
 function select(role: Role) { if (controls.active !== role) { controls.clear(); controls.active = role } scene.focus = role }
 
-const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' ? undefined : k }
+const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' || k === 'light' || k === 'ramp' ? undefined : k }
 let loaded = () => {}
 type Screen = 'solo' | 'home' | 'lobby' | 'match'
 /** Bản đóng gói một tệp không có máy chủ nên vào thẳng chế độ chơi thử. */
@@ -149,11 +149,12 @@ function relayout() {
   const w = innerWidth, h = innerHeight
   const { stage, controls: c } = computeLayout({
     w, h, touch, aspect: size().cols / size().rows, insets: { top: px('paddingTop'), right: px('paddingRight'), bottom: px('paddingBottom'), left: px('paddingLeft') },
-    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope,
+    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope, map: scene.canOverview,
     bars: { top: 60, bottom: $('cards').offsetHeight },
   })
   put($('stage'), stage); scene.setDisplay(stage.w)
   Object.assign($('timer').style, { left: `${stage.x + stage.w / 2}px`, top: `${stage.y + 4}px` })
+  mapBtn.hidden = !scene.canOverview; if (c) put(mapBtn, c.map); else mapBtn.removeAttribute('style')
   $('controls').hidden = !c; document.body.dataset.place = c?.place ?? ''
   if (!c) for (const id of ['bar', 'chips']) $(id).removeAttribute('style')
   else {
@@ -186,6 +187,10 @@ const refreshPause = () => {
 }
 const openMenu = (open: boolean) => { $('menu').hidden = !open; if (open) { refreshMenu(); $('resume-btn').focus({ preventScroll: true }) } refreshPause() }
 $('pause-btn').onclick = () => openMenu(true)
+/** Xem cả bản đồ: game vẫn chạy, nút bấm vẫn điều khiển được nhân vật. */
+const overview = (on: boolean) => { scene.overview = on && scene.canOverview; mapBtn.setAttribute('aria-pressed', String(scene.overview)); mapBtn.querySelector('span')!.textContent = scene.overview ? 'Đóng' : 'Bản đồ' }
+mapBtn.onclick = () => { overview(!scene.overview); mapBtn.blur() }
+addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !(e.target as Element).closest?.('input, .sheet')) overview(!scene.overview) })
 $('resume-btn').onclick = () => openMenu(false)
 $('restart-btn').onclick = () => { begin(); openMenu(false) }
 // Thắng rồi chơi lại thì đổi vai, để ai cũng được thử việc khác nhau.
@@ -194,7 +199,7 @@ let onAgain = (_?: LevelId) => {}
 $('win-next').onclick = () => { const next = nextLevel[levelId]!; if (view === 'match') onAgain(next); else { scene.rotateSlots(); pickLevel(next) } }
 function pickLevel(id: LevelId) {
   levelId = id; $('win').hidden = true; controls.clear()
-  scene.open(levels[id]); relayout(); refreshMenu()
+  scene.open(levels[id]); overview(false); relayout(); refreshMenu()
 }
 const hint = (open: boolean) => {
   const team = seatsIn(levels[levelId], scene.slots.filter((r) => scene.roles.includes(r))), name = (r?: Role) => (r ? NAME[r] : '')

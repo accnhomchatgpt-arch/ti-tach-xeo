@@ -58,6 +58,7 @@ const ROLE: Record<string, Role> = { 7: 'fire', 8: 'water', 9: 'acid', r: 'fire'
  * Dựng màn lớn bằng lệnh theo tọa độ ô. Ban đầu tất cả là đá, `air` khoét chỗ trống. Với vật đứng trên đất, `y` là mặt đất dưới chân.
  * Bản đồ được chia thành các khu bằng khung nhìn 32 × 18 ô; `areas` liệt kê [cột, hàng] của những khu có dùng.
  */
+const at0 = (s: { x: number; y: number; len: number; span: number }, w: number) => ({ x: s.x - s.len * Math.sin(s.span) - w / 2, y: s.y + s.len * Math.cos(s.span) })
 export function paper(cols: number, rows: number, areas: [number, number][], build: (d: Paper) => void): LevelFile['sharedMap'] {
   const W = cols * 32, H = rows * 18, grid = Array.from({ length: H }, () => new Array<string>(W).fill('#'))
   const map: LevelFile['sharedMap'] = { tiles: [], spawns: [], exits: [], gems: [], sensors: {}, barriers: {}, crates: [], flags: [], view: { w: 32, h: 18 }, areas: areas.map(([i, j]) => ({ x: i * 32, y: j * 18, w: 32, h: 18 })) }
@@ -65,10 +66,13 @@ export function paper(cols: number, rows: number, areas: [number, number][], bui
   const d: Paper = {
     air: fill('.'), rock: fill('#'), pool: (kind, x, y, w) => fill(kind)(x, y, w, 1), ladder: (x, y, h) => fill('H')(x, y, 1, h),
     spawn: (y, ...xs) => { map.spawns = xs.map((x) => ({ x, y })) }, spawnAt: (...at) => { map.spawns = at.map(([x, y]) => ({ x, y })) }, exits: (y, ...xs) => { map.exits = ROLES.map((role, i) => ({ role, x: xs[i]!, y })) },
-    gem: (role, ...at) => { for (const [x, y] of at) map.gems.push({ role, x, y }) }, flag: (x, y) => { map.flags!.push({ x, y }) },
+    gem: (role, ...at) => { for (const [x, y] of at) map.gems.push({ role, x, y }) }, flag: (x, y, when) => { map.flags!.push({ x, y, ...(when && { when }) }) },
     plate: (id, x, y, crates) => { map.sensors[id] = { kind: 'plate', x, y, ...(crates && { crates: true }) } }, lever: (id, x, y) => { map.sensors[id] = { kind: 'lever', x, y } },
     door: (id, x, y, h) => { map.barriers[id] = { kind: 'door', x, y: y - h, w: 1, h } }, bridge: (id, x, y, w, h = 1) => { map.barriers[id] = { kind: 'bridge', x, y, w, h } },
     beam: (id, x, y, w, h, dir, element) => { map.barriers[id] = { kind: 'beam', x, y, w, h, dir, ...(element && { element }) } },
+    eye: (id, x, y) => { map.sensors[id] = { kind: 'eye', x: x + 0.5, y: y + 1 } }, flip: (id, x, y) => { map.sensors[id] = { kind: 'lever', x, y, flip: true } },
+    crumble: (id, x, y, w) => { map.barriers[id] = { kind: 'bridge', x, y, w, h: 1, crumble: true } }, ramp: (id, x, y, w, rise) => { map.barriers[id] = { kind: 'ramp', x, y, w, rise } },
+    swing: (id, s, w) => { map.barriers[id] = { kind: 'mover', w, ...at0(s, w), to: at0(s, w), swing: { lo: 0, hi: 1, ...s } } },
     add: (id, b) => { map.barriers[id] = b }, crate: (x, y, more) => { map.crates.push({ x, y, ...more }) },
   }
   build(d)
@@ -86,7 +90,16 @@ export interface Paper {
   /** Cửa ra của lửa, nước, axít. */
   exits(y: number, ...xs: number[]): void
   gem(role: Role | 'team', ...at: [number, number][]): void
-  flag(x: number, y: number): void
+  flag(x: number, y: number, when?: Expr): void
+  /** Mắt thần trong ô (x, y). */
+  eye(id: string, x: number, y: number): void
+  /** Cần gạt qua gạt lại. */
+  flip(id: string, x: number, y: number): void
+  /** Nền biến mất sau khi giẫm. */
+  crumble(id: string, x: number, y: number, w: number): void
+  ramp(id: string, x: number, y: number, w: number, rise: number): void
+  /** Ghế xích đu quanh trục (x, y). */
+  swing(id: string, s: { x: number; y: number; len: number; span: number; seconds: number; lo?: number; hi?: number }, w: number): void
   plate(id: string, x: number, y: number, crates?: boolean): void
   lever(id: string, x: number, y: number): void
   /** Cửa cao `h`, chân cửa ở mặt đất `y`. */
