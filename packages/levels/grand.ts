@@ -2,13 +2,13 @@ import type { Expr } from '@trio/game-core'
 import { aboard, all, always, any, flag, held, hold, latch, lever, not, paper, sig, timer, type Paper, type Sketch } from './draw.ts'
 
 /** Như `paper`, nhưng thang được vẽ sau cùng nên không bị chỗ khoét sau xóa mất. */
-const sheet: typeof paper = (cols, rows, areas, build) => paper(cols, rows, areas, (d) => { const later: [number, number, number][] = []; build({ ...d, ladder: (...a) => { later.push(a) } }); for (const a of later) d.ladder(...a) })
-const NONE = { map: '', at: {} }
+export const sheet: typeof paper = (cols, rows, areas, build) => paper(cols, rows, areas, (d) => { const later: [number, number, number][] = []; build({ ...d, ladder: (...a) => { later.push(a) } }); for (const a of later) d.ladder(...a) })
+export const NONE = { map: '', at: {} }
 const E3 = ['fire', 'water', 'acid']
 /** Tia tắt trong `off` giây đầu của mỗi chu kỳ `every` giây. */
-const blink = (id: string, every: number, off: number, from = 0) => hold(id, { clock: every, on: off, ...(from && { from }) })
+export const blink = (id: string, every: number, off: number, from = 0) => hold(id, { clock: every, on: off, ...(from && { from }) })
 /** Vực: rơi quá tầm nhìn thì chạm tia dưới đáy. */
-const abyss = (d: Paper, id: string, x: number, y: number, w: number, floor: number) => { d.air(x, y, w, floor - y); d.beam(id, x, floor - 1, w, 1, 'right') }
+export const abyss = (d: Paper, id: string, x: number, y: number, w: number, floor: number) => { d.air(x, y, w, floor - y); d.beam(id, x, floor - 1, w, 1, 'right') }
 
 // ---------- 30 ----------
 const SEALS = all(...E3.map((e) => sig(`seal.${e}`)))

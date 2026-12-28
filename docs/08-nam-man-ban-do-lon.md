@@ -1,6 +1,6 @@
 # 08. Năm màn bản đồ lớn (30 đến 34)
 
-Năm màn nhiều tầng, đi vòng, tách ra rồi gặp lại. "Phòng thử" vẫn ở cuối danh sách, thành màn 35. Bản đồ, hình và tên đều tự làm.
+Năm màn nhiều tầng, đi vòng, tách ra rồi gặp lại. "Phòng thử" ở cuối danh sách. Bản đồ, hình và tên đều tự làm.
 
 | # | Màn | Bản đồ (ô) | Ý chính | Khi có 3 người |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ Năm màn nhiều tầng, đi vòng, tách ra rồi gặp lại. "Phòng thử" 
 - **Dốc** (`ramp`): đi lên đi xuống không cần nhảy.
 - **Nền biến mất** (`crumble`): đứng 0,8 giây thì mất, 2 giây sau hiện lại.
 - **Cờ có điều kiện** (`when`): chỉ sáng khi việc của chặng đó đã xong.
-- **Nút Bản đồ** (phím M): thu cả bản đồ vào màn hình, mỗi người một chấm màu. Game vẫn chạy và vẫn điều khiển được. Chỉ hiện ở năm màn này.
+- **Nút Bản đồ** (phím M): thu cả bản đồ vào màn hình, mỗi người một chấm màu. Game vẫn chạy và vẫn điều khiển được. Chỉ hiện ở năm màn này và các màn 35 đến 44.
 
 Cờ lưu, camera theo khu và nút Ghì giống các màn 22 đến 29.
 

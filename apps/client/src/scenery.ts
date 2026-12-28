@@ -11,6 +11,16 @@ const THEMES: Record<string, Theme> = {
   chains: { sky: ['#1d2b5ccc', '#3f7f95a8'], ground: '#33508a78' },
   prism: { sky: ['#4a2c7ab8', '#ffcf6b80'], ground: '#ffc83a45' },
   fortress: { sky: ['#5b7ea6a0', '#d8e4ee90'], ground: '#5f7390a0' },
+  station: { sky: ['#e8a05a80', '#ffe3b080'], ground: '#8a6a4a60' },
+  skygarden: { sky: ['#8fd8ff70', '#ffffff70'], ground: '#7fc46a50' },
+  lumen: { sky: ['#3b2f6bc0', '#8a6fb0a0'], ground: '#6d5a9a70' },
+  codex: { sky: ['#8a5a34a8', '#e9c48c98'], ground: '#a4683a60' },
+  mine: { sky: ['#4a3a3cc8', '#b08a62a0'], ground: '#5a4a4a90' },
+  dam: { sky: ['#4a90a8a0', '#cfe8e0a0'], ground: '#6a8a8c80' },
+  clock: { sky: ['#34407ec0', '#b9a8d8a0'], ground: '#5b659480' },
+  counterweight: { sky: ['#a8803ca0', '#f0d9a0a0'], ground: '#94743a70' },
+  mirrors: { sky: ['#6a5ac8a8', '#ffe08aa0'], ground: '#d0a84060' },
+  volcano: { sky: ['#4a1822d8', '#e0603cb0'], ground: '#5c2a2c98' },
   bonds: { sky: ['#e2688fa0', '#ffc48aa0'], ground: '#a04a8a58' },
 }
 

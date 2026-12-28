@@ -66,6 +66,8 @@ export interface LevelMap {
   sensors: Record<string, Sensor>
   barriers: Record<string, Barrier>
   crates: CrateSpot[]
+  /** Bảng chữ treo trong màn, chỉ để đọc. Có tín hiệu cùng tên thì chỉ hiện khi tín hiệu bật. */
+  boards?: Record<string, { x: number; y: number; mark?: string }>
   signals: Signal[]
   /** Đứng được lên đầu nhau. Người đang cõng thì không nhảy được. */
   stack?: boolean

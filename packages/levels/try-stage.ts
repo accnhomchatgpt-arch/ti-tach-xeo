@@ -15,7 +15,7 @@ const starts: GameState[] = [createState(map, team)]
 
 const orders = (t: Role[]): Role[][] => (t.length < 2 ? [t] : t.flatMap((r) => orders(t.filter((q) => q !== r)).map((o) => [r, ...o])))
 function resume(map: LevelMap, from: GameState, n: number, seats: Role[]): string {
-  const p = new Script(map, seats, cloneState(from)), stop = new Error('xong'); p.skip = n - 1; p.patience = 0; p.limit = 15000
+  const p = new Script(map, seats, cloneState(from)), stop = new Error('xong'); p.skip = n - 1; p.patience = 0; p.limit = Number(arg('limit') ?? 15000)
   const seen = p.state.flag; if (n === 0) p.skip = -1
   p.onFlag = (k) => { if (k > n - 1) throw stop }
   // Về lại chỗ quanh cờ nếu còn đường, theo thứ tự của lời giải.

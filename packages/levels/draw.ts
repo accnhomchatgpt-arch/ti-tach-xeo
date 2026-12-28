@@ -70,6 +70,7 @@ export function paper(cols: number, rows: number, areas: [number, number][], bui
     plate: (id, x, y, crates) => { map.sensors[id] = { kind: 'plate', x, y, ...(crates && { crates: true }) } }, lever: (id, x, y) => { map.sensors[id] = { kind: 'lever', x, y } },
     door: (id, x, y, h) => { map.barriers[id] = { kind: 'door', x, y: y - h, w: 1, h } }, bridge: (id, x, y, w, h = 1) => { map.barriers[id] = { kind: 'bridge', x, y, w, h } },
     beam: (id, x, y, w, h, dir, element) => { map.barriers[id] = { kind: 'beam', x, y, w, h, dir, ...(element && { element }) } },
+    board: (id, x, y, mark) => { (map.boards ??= {})[id] = { x, y, ...(mark && { mark }) } },
     eye: (id, x, y) => { map.sensors[id] = { kind: 'eye', x: x + 0.5, y: y + 1 } }, flip: (id, x, y) => { map.sensors[id] = { kind: 'lever', x, y, flip: true } },
     crumble: (id, x, y, w) => { map.barriers[id] = { kind: 'bridge', x, y, w, h: 1, crumble: true } }, ramp: (id, x, y, w, rise) => { map.barriers[id] = { kind: 'ramp', x, y, w, rise } },
     swing: (id, s, w) => { map.barriers[id] = { kind: 'mover', w, ...at0(s, w), to: at0(s, w), swing: { lo: 0, hi: 1, ...s } } },
@@ -91,6 +92,8 @@ export interface Paper {
   exits(y: number, ...xs: number[]): void
   gem(role: Role | 'team', ...at: [number, number][]): void
   flag(x: number, y: number, when?: Expr): void
+  /** Bảng chữ, tâm ở (x, y). */
+  board(id: string, x: number, y: number, mark?: string): void
   /** Mắt thần trong ô (x, y). */
   eye(id: string, x: number, y: number): void
   /** Cần gạt qua gạt lại. */
@@ -111,7 +114,7 @@ export interface Paper {
 }
 
 export function draw(q: Sketch): LevelFile {
-  if (q.shared) return { formatVersion: 2, id: q.id, name: q.name, sharedMap: { ...q.shared, ...(q.fog && { fog: q.fog }) }, coop2: { slots: ['a', 'b'], ...q.coop2 }, coop3: { slots: ['a', 'b', 'c'], ...q.coop3 } }
+  if (q.shared) return { formatVersion: 2, id: q.id, name: q.name, sharedMap: { ...q.shared, ...(q.stack && { stack: true }), ...(q.fog && { fog: q.fog }) }, coop2: { slots: ['a', 'b'], ...q.coop2 }, coop3: { slots: ['a', 'b', 'c'], ...q.coop3 } }
   const rows = q.map.split('\n').map((r) => r.trim()).filter(Boolean)
   const spawns: { x: number; y: number }[] = [], exits: { role: Role; x: number; y: number }[] = [], gems: { role: Role | 'team'; x: number; y: number }[] = []
   const sensors: Record<string, Sensor> = {}, barriers: Record<string, Barrier> = {}, boxes: Record<string, { x: number; y: number; x1: number; y1: number }> = {}

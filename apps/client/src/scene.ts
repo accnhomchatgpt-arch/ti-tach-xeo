@@ -143,7 +143,7 @@ export class GameScene extends Phaser.Scene {
   /** Đang xem cả bản đồ. Chỉ màn có nhiều tầng rộng mới có nút này. */
   overview = false
   private wasOver: boolean | null = null
-  get canOverview() { const f = this.frame; return this.map.tiles[0]!.length >= f.w * 3 && this.map.tiles.length >= f.h * 3 }
+  get canOverview() { return (this.map.areas?.length ?? 0) >= 6 }
   private look = { x: 0, y: 0 }
   private area = 0
   /** Khu đang đứng. Phải ra hẳn ngoài mép nửa ô mới đổi khu, để camera không lắc qua lại ở ranh giới. */
@@ -177,6 +177,7 @@ export class GameScene extends Phaser.Scene {
       const side = s.x < this.look.x ? 'left' : 'right', row = used[side]++, x = side === 'left' ? gap : px - gap - w, y = gap + row * (h + gap * 1.5)
       const c = cam ?? this.cameras.add(x, y, w, h).setBackgroundColor('#cfeef6')
       if (!cam) { this.lens.set(role, c); c.ignore([this.rim, this.marker, ...(this.backdrop ? [this.backdrop] : []), ...this.arrows.values()]) }
+      if (this.machines.secrets.length) c.ignore(this.machines.secrets)
       c.setVisible(true).setViewport(x, y, w, h).setZoom(w / (11 * T)).centerOn(s.x, s.y - T)
       const u = 1 / (this.density * zoom), b = 4 * (px / this.displayW)
       this.rim.fillStyle(COLOR[role], 1).fillRoundedRect(this.look.x - vw / 2 + (x - b) * u, this.look.y - vh / 2 + (y - b) * u, (w + b * 2) * u, (h + b * 2) * u, 5 * u)
@@ -338,6 +339,7 @@ export class GameScene extends Phaser.Scene {
       a.sprite.setFrame(`${p.role}-${anim}-${frame}`).setFlipX(p.facing < 0)
         .setPosition((q.x + (p.x - q.x) * t) * T, (q.y + (p.y - q.y) * t) * T)
     })
+    this.machines.wide = this.overview
     this.machines.draw(this.map, this.state, this.prev, k, now)
     this.drawRope()
     this.label(now)

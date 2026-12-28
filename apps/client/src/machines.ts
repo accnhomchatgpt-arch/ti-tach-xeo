@@ -21,6 +21,7 @@ export function paintMachines(paint: Paint) {
   paint('m-deck', 3, 0.5, 80, (c) => { box(c, 0.04, 0.04, 2.92, 0.34, 0.12, '#f2b13c', '#6b3d15'); c.fillStyle = '#ffe08a'; c.fillRect(0.14, 0.08, 2.72, 0.08); c.fillStyle = '#6b3d15'; for (const x of [0.35, 1.5, 2.65]) { c.beginPath(); c.arc(x, 0.25, 0.055, 0, 7); c.fill() } })
   paint('m-pole', 0.4, 2.6, 80, (c) => { c.lineCap = 'round'; c.strokeStyle = '#3a2a4a'; c.lineWidth = 0.17; c.beginPath(); c.moveTo(0.2, 2.6); c.lineTo(0.2, 0.2); c.stroke(); c.strokeStyle = '#e8e2d8'; c.lineWidth = 0.08; c.stroke(); c.beginPath(); c.arc(0.2, 0.18, 0.14, 0, 7); c.fillStyle = '#ffc93c'; c.fill() })
   paint('m-cloth', 1.2, 0.9, 80, (c) => { c.lineJoin = 'round'; c.beginPath(); c.moveTo(0.06, 0.08); c.quadraticCurveTo(0.6, 0.02, 1.12, 0.42); c.quadraticCurveTo(0.6, 0.62, 0.06, 0.82); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = '#23315c'; c.lineWidth = 0.07; c.stroke() })
+  paint('m-sign', 3, 1.6, 80, (c) => { box(c, 0.05, 0.05, 2.9, 1.5, 0.22, '#c98d4a', '#6b3d15'); box(c, 0.2, 0.2, 2.6, 1.2, 0.14, '#fff6dc', '#8a551f') })
   paint('m-badge', 1, 1.2, 80, (c) => { c.beginPath(); c.moveTo(0.35, 0.9); c.lineTo(0.5, 1.14); c.lineTo(0.65, 0.9); c.closePath(); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.46, 0, 7); c.fill() })
   paint('m-lamp', 1, 1, 80, (c) => { box(c, 0.08, 0.08, 0.84, 0.84, 0.24, '#ffffff'); c.beginPath(); c.arc(0.5, 0.5, 0.22, 0, 7); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.13, 0, 7); c.fillStyle = '#ffffff'; c.fill() })
   paint('m-sun', 1, 1, 80, (c) => { box(c, 0.08, 0.08, 0.84, 0.84, 0.24, '#fff6d8'); c.beginPath(); c.arc(0.5, 0.5, 0.26, 0, 7); c.fillStyle = '#ffc93c'; c.fill(); c.strokeStyle = '#3a2a4a'; c.lineWidth = 0.05; c.stroke(); c.beginPath(); c.arc(0.44, 0.44, 0.08, 0, 7); c.fillStyle = '#ffffff'; c.fill() })
@@ -50,6 +51,10 @@ export class Machines {
   private ceilings: { ids: string[]; top: number }[] = []
   private boards: Phaser.GameObjects.Graphics
   private smoke: Phaser.GameObjects.Graphics
+  private signs: { id: string; parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] }[] = []
+  /** Bảng chữ chỉ người đứng gần mới được thấy: ô nhìn đồng đội và nút Bản đồ không vẽ những bảng này. */
+  secrets: Phaser.GameObjects.GameObject[] = []
+  wide = false
   private back: Phaser.GameObjects.Graphics
   private wires: Phaser.GameObjects.Graphics
 
@@ -65,6 +70,8 @@ export class Machines {
   setup(map: LevelMap) {
     for (const i of this.images) i.destroy()
     for (const n of this.notes) n.text.destroy()
+    for (const q of this.signs) for (const p of q.parts) p.destroy()
+    this.signs = []; this.secrets = []
     this.images = []; this.crates = []; this.notes = []; this.flags = []; this.ceilings = []
     this.plain = Object.entries(map.barriers).filter(([id, b]) => (b.kind === 'door' || b.kind === 'mirror' || (b.kind === 'bridge' && !b.crumble)) && !COLOR[id.split('.')[1] as Role]).map(([id]) => id)
     const note = (size: number, at: (s: GameState) => { x: number; y: number; text: string }) => this.notes.push({ at, text: this.scene.add.text(0, 0, '', { fontFamily: "'Baloo 2 Variable', 'Segoe UI', system-ui, sans-serif", fontStyle: '800', fontSize: size, color: '#ffffff', stroke: '#23315c', strokeThickness: 6 }).setOrigin(0.5).setDepth(4) })
@@ -73,7 +80,7 @@ export class Machines {
 
     const need: Record<string, string> = {}
     const wire = (from: { id: string; by?: string }[], to: string) => { for (const s of from) { if (s.by) need[s.id] = s.by; const l = this.targets.get(s.id) ?? []; if (!l.includes(to)) l.push(to); this.targets.set(s.id, l) } }
-    const vast = map.tiles.length > 50 && map.tiles[0]!.length > 90
+    const vast = (map.tiles.length > 50 && map.tiles[0]!.length > 90) || (map.areas?.length ?? 0) >= 6
     this.palette = vast ? [...PLAIN, ...MORE] : PLAIN
     // Bản đồ nhiều tầng: thứ mà nút điều khiển trực tiếp được xếp trước, để nút mang đúng màu của nó.
     if (vast) for (const s of map.signals) if (map.barriers[s.id]) wire(sensorsOf(s.when, { ...map, signals: [] }), s.id)
@@ -103,6 +110,12 @@ export class Machines {
       // Nút chỉ nhận một nhân vật thì có biểu tượng nguyên tố phía trên.
       const by = need[id] as Role | undefined
       if (by && ROLES.includes(by)) { add(q.x, q.y - 1.6, 'm-badge', 0.95, 1.14).setDepth(1); add(q.x, q.y - 2.27, `gem-${by}`, 0.62, 0.62, 0.5, 0.5).setDepth(1) }
+    }
+    for (const [id, b] of Object.entries(map.boards ?? {})) if (b.mark) {
+      const code = map.signals.some((s) => s.id === id), w = Math.max(1.5, [...b.mark].length * 0.62 + 0.8)
+      const text = this.scene.add.text(b.x * T, b.y * T, b.mark, { fontFamily: "'Baloo 2 Variable', 'Segoe UI Symbol', 'Segoe UI', system-ui, sans-serif", fontStyle: '800', fontSize: code ? 46 : 30, color: '#23315c' }).setOrigin(0.5).setDepth(2)
+      const parts = [this.scene.add.image(b.x * T, b.y * T, 'm-sign').setDisplaySize(Math.max(w * T, text.width + 30), (code ? 2 : 1.3) * T).setDepth(1), text]
+      this.signs.push({ id: code ? id : '', parts }); if (code) this.secrets.push(...parts)
     }
     for (const q of Object.values(map.sensors)) if (q.mark) note(26, () => ({ x: q.x, y: q.y - 0.5, text: q.mark! }))
     map.crates.forEach((c, n) => { if (c.heavy) note(24, (s) => ({ x: s.crates[n]!.x, y: s.crates[n]!.y - 0.5, text: `x${c.heavy}` })) })
@@ -180,6 +193,7 @@ export class Machines {
   /** Cờ, cân, cầu bập bênh, khói và đèn nhịp của các màn lớn. */
   private drawBig(map: LevelMap, s: GameState, mix: (a: number, b: number) => number, q: GameState, now: number) {
     this.flags.forEach((f, n) => { const on = s.flag >= n, spot = map.flags![n]!; f.setTint(on ? 0xffc93c : 0xb8c0cc).setY((spot.y - (on ? 2.05 : 0.65)) * T).setScale(f.scaleY * (on ? 1 + Math.sin(now * 5 + n) * 0.06 : 0.8), f.scaleY) })
+    for (const b of this.signs) for (const p of b.parts) p.setVisible(!b.id || (!this.wide && s.signals[b.id]!.on))
     const g = this.boards.clear()
     for (const { ids, top } of this.ceilings) {
       const at = ids.map((id) => { const b = map.barriers[id]!; if (b.kind !== 'mover') return { x: 0, y: 0, w: 0 }; const p = moverPos(b, mix(q.movers[id]!.at, s.movers[id]!.at)); return { x: p.x + b.w / 2, y: p.y, w: b.w } })

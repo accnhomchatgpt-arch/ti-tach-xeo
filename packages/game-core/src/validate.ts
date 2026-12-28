@@ -39,7 +39,8 @@ export function validateMap(map: LevelMap): string[] {
   }
   for (const s of map.signals) {
     if (seen.has(s.id)) errors.push(`Trùng tín hiệu "${s.id}"`)
-    walk(s.when, s.id); seen.add(s.id)
+    // Tín hiệu được nhắc tới chính nó: giữ trạng thái cũ cho tới khi có điều kiện xóa.
+    seen.add(s.id); walk(s.when, s.id)
     if ((s.mode === 'timer' || s.mode === 'pulse') && !s.seconds) errors.push(`${s.id}: ${s.mode} cần seconds`)
   }
   if (map.escape) walk(map.escape.when, 'escape')

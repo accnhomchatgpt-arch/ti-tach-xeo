@@ -83,7 +83,7 @@ export function sensorsOf(e: Expr, map: LevelMap): { id: string; by?: string }[]
   if ('not' in e) return sensorsOf(e.not, map)
   if ('held' in e) return [{ id: e.held, by: e.by }]
   if ('lever' in e) return [{ id: e.lever }]
-  if ('signal' in e) return map.signals.filter((s) => s.id === e.signal).flatMap((s) => sensorsOf(s.when, map))
+  if ('signal' in e) return map.signals.filter((s) => s.id === e.signal).flatMap((s) => sensorsOf(s.when, { ...map, signals: map.signals.filter((o) => o !== s) }))
   return []
 }
 

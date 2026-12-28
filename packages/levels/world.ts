@@ -1,6 +1,7 @@
 import type { Barrier } from '@trio/game-core'
 import { BIG } from './big.ts'
 import { GRAND } from './grand.ts'
+import { QUEST } from './quest.ts'
 import { all, always, any, draw, held, hold, latch, lever, not, sig, timer, type Sketch } from './draw.ts'
 
 /** Hai mươi màn, khó dần. Mỗi màn một cách phối hợp riêng; bản đồ chung cho 2 và 3 người, chỉ khác luật. */
@@ -461,5 +462,6 @@ export const SKETCHES = {
   },
   ...BIG,
   ...GRAND,
+  ...QUEST,
 } satisfies Record<string, Sketch>
 export { draw }

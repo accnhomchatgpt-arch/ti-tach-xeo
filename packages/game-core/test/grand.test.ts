@@ -62,7 +62,7 @@ it('mọi trạng thái của cơ chế mới đều được chụp và trả l
 })
 it('năm màn mới: lớn hơn mọi màn cũ, nhiều tầng, server xoay vai kiểu gì luật cũng theo chỗ xuất phát', () => {
   const size = (id: keyof typeof SKETCHES) => { const m = draw(SKETCHES[id]).sharedMap; return m.tiles.length * m.tiles[0]!.length }
-  const grand = ['shrine', 'chains', 'prism', 'fortress', 'bonds'] as const, old = Math.max(...(Object.keys(SKETCHES) as (keyof typeof SKETCHES)[]).filter((k) => !grand.includes(k as never)).map(size))
+  const grand = ['shrine', 'chains', 'prism', 'fortress', 'bonds'] as const, all = Object.keys(SKETCHES) as (keyof typeof SKETCHES)[], old = Math.max(...all.slice(0, all.indexOf('shrine')).map(size))
   for (const id of grand) {
     expect(size(id)).toBeGreaterThan(old); const file = draw(SKETCHES[id]); expect(file.sharedMap.tiles.length).toBeGreaterThanOrEqual(54)
     expect(compileLevel(file, ['acid', 'fire', 'water'])).toEqual(compileLevel(file, ['fire', 'water', 'acid']))

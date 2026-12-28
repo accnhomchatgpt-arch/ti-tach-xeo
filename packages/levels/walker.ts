@@ -32,6 +32,8 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) =>
   for (const v of Object.values(s.signals)) k += v.on ? 1 : 0
   for (const [id, v] of Object.entries(s.movers)) if (!near || ((b) => b.kind !== 'mover' || !(b.loop || b.swing) || (Math.min(b.x, b.to.x) - 24 < near.x && Math.max(b.x, b.to.x) + 40 > near.x && Math.min(b.y, b.to.y) - 9 < near.y && Math.max(b.y, b.to.y) + 9 > near.y))(map.barriers[id]!)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
   for (const c of s.crates) k += `;${Math.round(c.x * 2)},${Math.round(c.y)}`
+  // Tia theo nhịp ở xa thì đang sáng hay tắt cũng không ảnh hưởng gì tới người này.
+  if (near && clocked.get(map) && !Object.entries(map.barriers).some(([id, b]) => b.kind === 'beam' && Math.abs(b.x + b.w / 2 - near.x) < 14 + b.w / 2 && Math.abs(b.y + b.h / 2 - near.y) < 9 + b.h / 2 && JSON.stringify(map.signals.find((q) => q.id === id) ?? null).includes('"clock"'))) return k
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
 }
 const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.hang}${p.jumpHeld ? 1 : 0}`
@@ -39,7 +41,7 @@ interface Node { s: GameState; from: Node | null; move: number; ticks: number }
 const track = (n: Node) => { const out: Input[] = []; for (let k: Node | null = n; k?.from; k = k.from) for (let i = 0; i < HOLD; i++) out.unshift(MOVES[k.move]!); return out }
 
 /** Tìm chuỗi nút để một người tới đích trong khi những người khác làm đúng theo `others`. */
-export function route(map: LevelMap, start: GameState, role: Role, to: Spot, others: Partial<Record<Role, Input[]>>, limit = 60000, keep: Partial<Record<Role, Input>> = {}): Input[] | null {
+export function route(map: LevelMap, start: GameState, role: Role, to: Spot, others: Partial<Record<Role, Input[]>>, limit = 60000, keep: Partial<Record<Role, Input>> = {}, local = false): Input[] | null {
   const far = field(map, to.x, to.y), i = start.players.findIndex((p) => p.role === role), near = to.near ?? 0.3
   const done: Done = to.done ?? ((_, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - to.x) < near && Math.abs(p.y - to.y) < 0.35)
   const guess = (p: PlayerState) => { const x = Math.floor(p.x), y = Math.min(map.tiles.length - 1, Math.max(0, Math.ceil(p.y - 0.01) - 1)); return ((far[y]?.[x] ?? 99) === Infinity ? 99 : far[y]?.[x] ?? 99) * 10 + Math.abs(p.x - to.x) }
@@ -57,7 +59,7 @@ export function route(map: LevelMap, start: GameState, role: Role, to: Spot, oth
         ok = s.phase === 'PLAYING' || s.phase === 'LEVEL_READY' || s.phase === 'LEVEL_COMPLETE'
       }
       if (!ok) continue
-      const p = s.players[i]!, key = bodyKey(p, 5) + worldKey(map, s)
+      const p = s.players[i]!, key = bodyKey(p, 5) + worldKey(map, s, 12, local ? p : undefined)
       if (seen.has(key)) continue
       seen.add(key)
       heap.push(n.ticks + HOLD + guess(p) * 2.5, { s, from: n, move: m, ticks: n.ticks + HOLD })
@@ -144,7 +146,7 @@ export class Script {
     for (const [who, to] of Object.entries(plan)) {
       const role = this.role(who), spot = this.spot(to, role)
       // Mỗi nút giữ 6 nhịp nên có khi không dừng được đúng chỗ; nới thêm một chút.
-      const t = route(this.map, this.state, role, spot, tracks, this.limit, this.keep) ?? (!spot.done && spot.near === this.near ? route(this.map, this.state, role, { ...spot, near: 0.3 }, tracks, this.limit, this.keep) : null)
+      const t = route(this.map, this.state, role, spot, tracks, this.limit, this.keep, this.local) ?? (!spot.done && spot.near === this.near ? route(this.map, this.state, role, { ...spot, near: 0.3 }, tracks, this.limit, this.keep, this.local) : null)
       if (!t) throw new Error(`${who} (${role}) không tới được ${JSON.stringify(to)}: ${this.where()}`)
       tracks[role] = t
     }
@@ -173,12 +175,14 @@ export class Script {
     if (this.skip >= 0) return this
     let why = ''
     for (let wait = 0; wait <= max; wait += 10) {
-      const s = new Script(this.map, this.team, cloneState(this.state)); s.keep = this.keep
+      const s = new Script(this.map, this.team, cloneState(this.state)); s.keep = this.keep; s.local = this.local; s.limit = this.limit; s.near = this.near
       try { for (let i = 0; i < wait; i++) s.tick({}); run(s); this.log.push(...s.log); Object.assign(this.state, s.state); return this } catch (e) { why = (e as Error).message }
     }
     throw new Error(`không canh được nhịp: ${why}`)
   }
   near = 0.2
+  /** Khi tìm đường chỉ xét nền tự chạy và tia theo nhịp ở gần, cho màn thật lớn. */
+  local = false
   /** Tìm đường tối đa ngần này trạng thái. */
   limit = 60000
   /** Bỏ qua mọi việc trước cờ này, dùng để chơi tiếp từ một cờ; -1 là không bỏ gì. */
