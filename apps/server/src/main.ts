@@ -9,7 +9,7 @@ if (!env.ROOM_SECRET) console.warn('Chưa đặt ROOM_SECRET: nếu server khở
 const server = await startServer({
   port: Number(env.PORT ?? 3000), secret: env.ROOM_SECRET || randomBytes(32).toString('hex'),
   origins: (env.CLIENT_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-  ...(env.IP_HEADER ? { ipHeader: env.IP_HEADER.toLowerCase() } : {}), maxRooms: Number(env.MAX_ROOMS) || 0, ...(existsSync(`${dist}/index.html`) ? { clientDir: dist } : {}),
+  ...(env.IP_HEADER ? { ipHeader: env.IP_HEADER.toLowerCase() } : {}), maxRooms: Number(env.MAX_ROOMS) || 0, openAll: env.OPEN_ALL_LEVELS === '1', ...(existsSync(`${dist}/index.html`) ? { clientDir: dist } : {}),
 })
 console.log(`Máy chủ đang chạy. Trên máy này: http://localhost:${server.port}`)
 for (const list of Object.values(networkInterfaces())) for (const n of list ?? []) if (n.family === 'IPv4' && !n.internal) console.log(`Điện thoại cùng Wi-Fi: http://${n.address}:${server.port}`)

@@ -2,7 +2,7 @@ import { ROLES, type GameState, type Input, type Role } from '@trio/game-core'
 import type { LevelId } from '@trio/levels'
 
 /** Tăng khi đổi tin nhắn mạng. Bản game cũ sẽ được nhắc tải lại trang. */
-export const PROTOCOL = 2
+export const PROTOCOL = 3
 export const MAX_PLAYERS = 3
 export const NAME_LENGTH = 12
 /** Không có 0/O, 1/I/L để đọc cho nhau nghe không nhầm. */
@@ -27,13 +27,17 @@ export interface Match {
   result?: Result
 }
 export interface Result { time: number; resets: number; gems: boolean[] }
-export interface PlayerView { id: string; name: string; present: boolean }
+/** `done`: số màn người này đã hoàn thành. */
+export interface PlayerView { id: string; name: string; present: boolean; done: number }
 export interface RoomView {
   code: string
   you: string
   hostId: string
   levelId: LevelId
   players: PlayerView[]
+  /** Tiến trình chung: màn mà mọi người có mặt đều đã xong, và màn cả đội được chơi. Do server tính. */
+  done: LevelId[]
+  open: LevelId[]
   match: Match | null
   /**
    * Ván đang dừng để chờ `waiting`; `left` là số ms còn lại trước khi cả đội về phòng chờ. `mine`: đang chờ chính bạn.
@@ -42,9 +46,12 @@ export interface RoomView {
   pause: { waiting: string[]; left: number; mine: boolean } | null
   /** Những người đã đề nghị chơi lại màn. Đủ cả đội thì làm lại. */
   restart: string[]
+  /** Mã những người đã bấm "Màn tiếp theo" ở màn kết quả. Đủ cả đội thì mới chuyển. */
+  agree: string[]
 }
 
-export type ErrorCode = 'full' | 'not-found' | 'in-use' | 'not-host' | 'too-few' | 'busy' | 'too-fast' | 'bad-request' | 'old-client' | 'server-full'
+export interface Progress { pass: string; done: LevelId[] }
+export type ErrorCode = 'full' | 'not-found' | 'in-use' | 'not-host' | 'too-few' | 'busy' | 'too-fast' | 'bad-request' | 'old-client' | 'server-full' | 'locked'
 export type NoticeCode = 'timeout' | 'left' | 'load-failed' | 'stopped'
 export type Reply<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode }
 /** Mã bí mật của ghế, chỉ chủ ghế có. Ai giữ mã này thì vào lại đúng nhân vật cũ. */
@@ -52,14 +59,16 @@ export type Seat = { code: string; token: string }
 type Ack<T = unknown> = (reply: Reply<T>) => void
 
 export interface ClientEvents {
-  'room:create': (q: { name: string }, ack: Ack<Seat>) => void
-  'room:join': (q: { code: string; name: string }, ack: Ack<Seat>) => void
+  'room:create': (q: { name: string; pass?: string }, ack: Ack<Seat>) => void
+  'room:join': (q: { code: string; name: string; pass?: string }, ack: Ack<Seat>) => void
   /** `sure`: đúng tab đang giữ ghế (tải lại trang, rớt mạng). Không `sure` thì chỉ nhận lại ghế đang trống. */
-  'room:resume': (q: Seat & { sure: boolean; save?: string }, ack: Ack<Seat>) => void
+  'room:resume': (q: Seat & { sure: boolean; save?: string; pass?: string }, ack: Ack<Seat>) => void
   'room:leave': (q: Record<string, never>, ack: Ack) => void
   'room:level': (q: { levelId: LevelId }, ack: Ack) => void
-  /** `levelId`: đổi màn rồi bắt đầu luôn, dùng cho nút "Màn tiếp theo". */
-  'room:start': (q: { levelId?: LevelId }, ack: Ack) => void
+  /** Chơi màn đang chọn (từ phòng chờ), hoặc chơi lại màn vừa xong (từ màn kết quả). */
+  'room:start': (q: Record<string, never>, ack: Ack) => void
+  /** Đồng ý sang màn kế sau ván `n`. */
+  'room:next': (q: { n: number }, ack: Ack) => void
   'room:ping': (q: Record<string, never>, ack: Ack) => void
   'room:stop': (q: Record<string, never>, ack: Ack) => void
   /** Người chơi chuyển sang ứng dụng khác hoặc quay lại. */
@@ -76,6 +85,8 @@ export interface ServerEvents {
   'room:state': (room: RoomView) => void
   /** Bản lưu có chữ ký, dùng để dựng lại phòng nếu server khởi động lại. */
   'room:save': (save: string) => void
+  /** Tiến trình của riêng người nhận. `pass` có chữ ký của server; gửi lại khi vào phòng thì server mới tin. */
+  'room:progress': (p: Progress) => void
   /** Toàn bộ trạng thái: lúc bắt đầu, sau khi tạm dừng, hoặc khi client xin lại. */
   'game:sync': (q: { n: number; state: GameState }) => void
   'game:frames': (q: Frames) => void

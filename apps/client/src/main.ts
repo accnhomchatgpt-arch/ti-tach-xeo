@@ -8,6 +8,7 @@ import { Controls } from './input.ts'
 import { computeLayout, type Rect } from './layout.ts'
 import { GameScene, T } from './scene.ts'
 import { ACTIONS, assignKey, DEFAULT_KEYS, keyHint, keyName, loadKeys, loadSettings, OPTIONS, saveKeys, saveSettings, VOLUME, type Action, type Settings } from './settings.ts'
+import { CAMPAIGN, current, finishSolo, isOpen, levelCards, progressText, soloDone, teamDone } from './progress.ts'
 import { Sound } from './sound.ts'
 import { drawVista, levelThumb, TrioStage } from './vista.ts'
 
@@ -16,7 +17,11 @@ const NAME: Record<Role, string> = { fire: 'Tách', water: 'Tí', acid: 'Xèo' }
 const SHORT: Partial<Record<LevelId, string>> = { temple: 'Đền', lab: 'Phòng thử', training: 'Sân tập' }, ORDER = Object.keys(levels) as LevelId[]
 /** Sân tập không đánh số; các màn còn lại từ 1. */
 const LEVEL_NAME = Object.fromEntries(ORDER.map((id, i) => [id, `${i ? `${i}. ` : ''}${SHORT[id] ?? levels[id].name}`])) as Record<LevelId, string>
-let levelId: LevelId = 'temple'
+/** Bản đóng gói một tệp không có máy chủ nên vào thẳng chế độ chơi thử. */
+const OFFLINE = import.meta.env.MODE === 'single'
+/** Dành cho kiểm thử: `#debug` cho xem bên trong, `#debug-all` thì mở luôn mọi màn khi chơi một mình. */
+const DEBUG = import.meta.env.DEV || location.hash.startsWith('#debug'), OPEN_ALL = location.hash === '#debug-all'
+let levelId: LevelId = OFFLINE ? current(soloDone()) : 'temple'
 const settings = loadSettings(), keys = loadKeys()
 const sound = new Sound()
 let touch = matchMedia('(pointer: coarse)').matches
@@ -84,8 +89,6 @@ function select(role: Role) { if (controls.active !== role) { controls.clear(); 
 const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' || k === 'light' || k === 'ramp' ? undefined : k }
 let loaded = () => {}
 type Screen = 'solo' | 'home' | 'lobby' | 'match'
-/** Bản đóng gói một tệp không có máy chủ nên vào thẳng chế độ chơi thử. */
-const OFFLINE = import.meta.env.MODE === 'single'
 let view: Screen = 'solo'
 const scene: GameScene = new GameScene(levels[levelId], {
   readInput: (role) => controls.read(role),
@@ -115,11 +118,19 @@ const scene: GameScene = new GameScene(levels[levelId], {
   onCue: (cue, role) => sound.cue(cue, role && !mineToHear(role) ? 0.4 : 1),
   onReady: () => { document.getElementById('loading')?.remove(); loaded(); loaded = () => {} },
   onWin: (s) => {
+    finishSolo(levelId); winTitle(levelId)
     $('win-text').replaceChildren(...summary(s))
     $('win-next').hidden = !nextLevel[levelId]; $('win-btn').classList.toggle('main', !nextLevel[levelId]); $('win-btn').textContent = 'Chơi lại, đổi vai'; $('win-btn').hidden = false; $('win-lobby').hidden = $('win-wait').hidden = true
     $('win').hidden = false; $(nextLevel[levelId] ? 'win-next' : 'win-btn').focus()
   },
 })
+
+/** Tiêu đề và dòng mở khóa ở màn kết quả, dùng cho cả chơi một mình lẫn chơi mạng. */
+function winTitle(id: LevelId) {
+  const i = CAMPAIGN.indexOf(id), next = nextLevel[id]
+  $('win-title').textContent = i < 0 ? 'Cả đội đã thoát!' : `Hoàn thành màn ${i + 1}!`
+  $('win-open').hidden = i < 0; $('win-open').textContent = next ? `Đã mở khóa màn ${CAMPAIGN.indexOf(next) + 1}: ${levels[next].name}` : `Tuyệt vời! Cả đội đã tới màn cuối cùng.`
+}
 
 function begin(roles: Role[] = scene.roles) {
   $('win').hidden = true
@@ -134,7 +145,7 @@ const game = new Phaser.Game({
   audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false }, render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
   scale: { mode: Phaser.Scale.NONE }, scene,
 })
-if (import.meta.env.DEV || location.hash === '#debug') Object.assign(window, { game, scene, controls, pickLevel, levels, sound })
+if (DEBUG) Object.assign(window, { game, scene, controls, pickLevel, levels, sound })
 
 // ---------- Bố cục ----------
 const probe = document.createElement('div')
@@ -177,7 +188,7 @@ for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventLi
 
 // ---------- Tạm dừng và cài đặt ----------
 let onBusy = (_: boolean) => {}
-const SHEETS = ['menu', 'gallery', 'hint', 'settings', 'keys']
+const SHEETS = ['menu', 'gallery', 'hint', 'levels', 'settings', 'keys']
 const refreshPause = () => {
   const busy = [...SHEETS, 'rotate'].some((id) => !$(id).hidden)
   // Chơi mạng thì server cho cả đội dừng, máy này chỉ báo là mình đang bận.
@@ -194,9 +205,10 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ct
 $('resume-btn').onclick = () => openMenu(false)
 $('restart-btn').onclick = () => { begin(); openMenu(false) }
 // Thắng rồi chơi lại thì đổi vai, để ai cũng được thử việc khác nhau.
-$('win-btn').onclick = () => { if (view === 'match') onAgain(); else { scene.rotateSlots(); begin() } }
-let onAgain = (_?: LevelId) => {}
-$('win-next').onclick = () => { const next = nextLevel[levelId]!; if (view === 'match') onAgain(next); else { scene.rotateSlots(); pickLevel(next) } }
+$('win-btn').onclick = () => { if (view === 'match') onAgain(false); else { scene.rotateSlots(); begin() } }
+let onAgain = (_next: boolean) => {}
+$('win-next').onclick = () => { const next = nextLevel[levelId]!; if (view === 'match') onAgain(true); else { scene.rotateSlots(); pickLevel(next) } }
+/** Chỉ gọi khi màn đã mở; chỗ người chơi bấm được đều đi qua bảng chọn màn hoặc nút "Màn tiếp theo" sau khi thắng. */
 function pickLevel(id: LevelId) {
   levelId = id; $('win').hidden = true; controls.clear()
   scene.open(levels[id]); overview(false); relayout(); refreshMenu()
@@ -209,9 +221,20 @@ const hint = (open: boolean) => {
   $('hint-list').replaceChildren(...steps.map((t) => { const li = document.createElement('li'); li.textContent = t.replace(/\{(\w)\}/g, (_, k: string) => who[k]!); return li }))
   $('hint').hidden = !open; $('menu').hidden = open; refreshPause()
 }
+/** Bảng chọn màn khi chơi một mình. */
+const showLevels = (open: boolean) => {
+  if (open) {
+    const done = soloDone(), can = (id: LevelId) => OPEN_ALL || isOpen(done, id)
+    $('levels-progress').textContent = progressText(done)
+    $('levels-grid').replaceChildren(...levelCards({ ids: ORDER, done, open: can, picked: levelId, name: (id) => LEVEL_NAME[id], thumb: levelThumb, go: 'Bắt đầu', pick: (id) => { if (can(id)) { showLevels(false); openMenu(false); pickLevel(id) } } }))
+  }
+  $('levels').hidden = !open; $('menu').hidden = open; refreshPause()
+  if (open) ($('levels-grid').querySelector('[aria-pressed=true]') ?? $('levels-close')).scrollIntoView({ block: 'center' })
+}
+$('levels-close').onclick = () => showLevels(false)
 $('hint-btn').onclick = () => hint(true)
 $('hint-close').onclick = () => hint(false)
-document.addEventListener('visibilitychange', () => { if (document.hidden) { controls.clear(); if (view === 'solo' && $('win').hidden && $('gallery').hidden && $('hint').hidden && $('settings').hidden && $('keys').hidden) openMenu(true) } })
+document.addEventListener('visibilitychange', () => { if (document.hidden) { controls.clear(); if (view === 'solo' && $('win').hidden && $('gallery').hidden && $('levels').hidden && $('hint').hidden && $('settings').hidden && $('keys').hidden) openMenu(true) } })
 
 const canFull = document.fullscreenEnabled === true
 async function goFull() {
@@ -231,18 +254,10 @@ function row(label: string, choices: { text: string; on: boolean; pick(): void }
   for (const c of choices) { const b = document.createElement('button'); b.textContent = c.text; b.setAttribute('aria-pressed', String(c.on)); b.onclick = c.pick; box.append(b) }
   return el
 }
-/** Danh sách màn khi chơi thử một mình. */
-function levelBox() {
-  const el = document.createElement('label'), box = document.createElement('select')
-  el.className = 'option'; el.append('Màn', box)
-  for (const id of ORDER) box.append(new Option(LEVEL_NAME[id], id, false, id === levelId))
-  box.onchange = () => pickLevel(box.value as LevelId)
-  return el
-}
 function refreshMenu() {
   const match = view === 'match'
   for (const id of ['restart-btn', 'home-btn', 'gallery-btn']) $(id).hidden = match || (id === 'home-btn' && OFFLINE)
-  const list = match ? [] : [levelBox(),
+  const list = match ? [] : [row('Màn', [{ text: `${LEVEL_NAME[levelId]} (chọn màn)`, on: false, pick: () => showLevels(true) }]),
     row('Nhân vật', ROLES.map((r) => ({ text: NAME[r], on: scene.roles.includes(r), pick: () => toggleRole(r) })))]
   const prefs: HTMLElement[] = []
   for (const [key, o] of Object.entries(OPTIONS) as [keyof Settings, { label: string; touch?: boolean; values: Record<string, string> }][])
@@ -291,6 +306,7 @@ function show(next: Screen) {
   view = next; document.body.dataset.screen = next
   $('home').hidden = next !== 'home'; $('lobby').hidden = next !== 'lobby'; $('match').hidden = next !== 'match'
   for (const id of [...SHEETS, 'win', 'guide']) $(id).hidden = true
+  if (next === 'home') { const done = teamDone(); $('home-progress').hidden = !done.length; $('home-progress').textContent = progressText(done) }
   if (next !== 'match') { scene.link = null; scene.names = names = null }
   $('vista').hidden = next !== 'home' && next !== 'lobby'; stage?.run(next === 'home')
   relayout(); refreshMenu()
@@ -302,18 +318,18 @@ function openTeam(id: LevelId, slots: Role[], me: Role) {
 if (!OFFLINE) {
   const figure = (r: Role) => frameCanvas(r, 'idle', 0, 96)
   drawVista($('vista')); stage = new TrioStage(); $('trio').append(stage.canvas)
-  $('solo-btn').onclick = () => { show('solo'); void openTeam('temple', [...ROLES], 'fire') }
+  $('solo-btn').onclick = () => { show('solo'); void openTeam(current(soloDone()), [...ROLES], 'fire') }
   $('home-btn').onclick = () => show('home')
   $('guide-btn').onclick = () => { $('guide').hidden = false }
   $('guide-close').onclick = () => { $('guide').hidden = true }
   show('home')
   void import('./online.ts').then(({ startOnline }) => {
-    const online = startOnline({ name: NAME, levelName: LEVEL_NAME, portrait: figure, show, openMatch: openTeam, summary, cue: (c) => sound.cue(c), thumb: (id) => levelThumb(id),
+    const online = startOnline({ name: NAME, levelName: LEVEL_NAME, portrait: figure, show, openMatch: openTeam, summary, winTitle, cue: (c) => sound.cue(c), thumb: (id) => levelThumb(id),
       get map() { return scene.map },
       setLink(link, who) { scene.link = link; scene.names = names = who; refreshPause() },
       refresh: refreshPause, closeMenu: () => { for (const id of SHEETS) $(id).hidden = true; refreshPause() },
       onBusy(fn) { onBusy = fn }, onAgain(fn) { onAgain = fn } })
-    if (import.meta.env.DEV || location.hash === '#debug') Object.assign(window, { online })
+    if (DEBUG) Object.assign(window, { online })
   })
 }
 
@@ -340,4 +356,4 @@ const gallery = (open: boolean) => {
 }
 $('gallery-btn').onclick = () => gallery(true)
 $('gallery-close').onclick = () => gallery(false)
-addEventListener('keydown', (e) => { if (e.code !== 'Escape') return; if (!$('keys').hidden) return showKeys(false); if (!$('settings').hidden) return showSettings(false); if (view !== 'solo' && view !== 'match') return; if (!$('gallery').hidden) gallery(false); else if (!$('hint').hidden) hint(false); else if ($('win').hidden) openMenu(!!$('menu').hidden) })
+addEventListener('keydown', (e) => { if (e.code !== 'Escape') return; if (!$('keys').hidden) return showKeys(false); if (!$('settings').hidden) return showSettings(false); if (view !== 'solo' && view !== 'match') return; if (!$('gallery').hidden) gallery(false); else if (!$('levels').hidden) showLevels(false); else if (!$('hint').hidden) hint(false); else if ($('win').hidden) openMenu(!!$('menu').hidden) })

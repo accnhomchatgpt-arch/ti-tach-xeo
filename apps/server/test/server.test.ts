@@ -49,7 +49,7 @@ it('server tắt rồi bật lại giữa ván: hai người vào lại đúng p
 it('dữ liệu rác, spam và dò mã không làm hỏng server', async () => {
   const { port, hub } = await serve({ perMinute: 5 }), a = client(port)
   for (const q of [null, 5, 'x', [], {}, { name: {} }, { name: 'x'.repeat(500) }]) expect((await a.s.timeout(3000).emitWithAck('room:create', q)).error).toBe('bad-request')
-  expect((await a.ask('room:level', { levelId: '__proto__' })).error).toBe('bad-request'); expect((await a.ask('room:start', { levelId: 'constructor' })).error).toBe('bad-request'); a.s.emit('room:start'); a.s.emit('khong-co', 1)
+  expect((await a.ask('room:level', { levelId: '__proto__' })).error).toBe('bad-request'); expect((await a.ask('room:next', { n: 'x' })).error).toBe('bad-request'); a.s.emit('room:start'); a.s.emit('khong-co', 1)
   const b = client(port), got = []; for (let i = 0; i < 7; i++) got.push((await b.ask('room:join', { code: 'AAAAA', name: '' })).error)
   expect(got).toEqual([...Array(5).fill('not-found'), 'too-fast', 'too-fast'])
   const c = client(port), many = await Promise.all(Array.from({ length: 80 }, () => c.ask('room:leave'))); expect(many.filter((r) => r.error === 'too-fast').length).toBeGreaterThan(20)

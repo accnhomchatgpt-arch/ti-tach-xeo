@@ -1,6 +1,7 @@
 import { type LevelMap, type Role } from '@trio/game-core'
 import { levels, nextLevel, type LevelId } from '@trio/levels'
-import { cleanCode, CODE_LENGTH, levelHash, MAX_PLAYERS, PROTOCOL, type Frames, type NoticeCode, type Result, type RoomView, type ServerEvents, type Seat } from '@trio/protocol'
+import { cleanCode, CODE_LENGTH, levelHash, MAX_PLAYERS, PROTOCOL, type Frames, type NoticeCode, type Result, type RoomView, type ServerEvents, type Progress, type Seat } from '@trio/protocol'
+import { CAMPAIGN, keepTeam, levelCards, progressText, teamPass } from './progress.ts'
 import { io } from 'socket.io-client'
 import { Netplay } from './netplay.ts'
 
@@ -18,11 +19,13 @@ export interface App {
   refresh(): void
   closeMenu(): void
   summary(r: Result): HTMLElement[]
+  winTitle(id: LevelId): void
   cue(c: 'join' | 'go'): void
   thumb(id: LevelId): HTMLCanvasElement
   /** Báo khi người chơi mở hay đóng menu, hoặc cầm dọc máy. */
   onBusy(fn: (busy: boolean) => void): void
-  onAgain(fn: (next?: LevelId) => void): void
+  /** `next`: đồng ý sang màn kế; không thì chơi lại màn này. */
+  onAgain(fn: (next: boolean) => void): void
 }
 type Saved = Seat & { save?: string }
 
@@ -30,7 +33,7 @@ const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as 
 const ERROR: Record<string, string> = {
   full: 'Phòng đã đủ 3 người.', 'not-found': 'Không tìm thấy phòng này. Kiểm tra lại mã nhé.', 'in-use': 'Ghế này đang được dùng ở một tab khác.',
   'not-host': 'Chỉ chủ phòng làm được việc này.', 'too-few': 'Cần ít nhất 2 người để bắt đầu.', busy: 'Phòng đang chơi.', 'too-fast': 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.',
-  'old-client': 'Game vừa có bản mới. Hãy tải lại trang.', 'server-full': 'Máy chủ đang đầy. Thử lại sau ít phút.', offline: 'Chưa kết nối được máy chủ. Thử lại nhé.',
+  'old-client': 'Game vừa có bản mới. Hãy tải lại trang.', 'server-full': 'Máy chủ đang đầy. Thử lại sau ít phút.', locked: 'Màn này chưa mở khóa.', offline: 'Chưa kết nối được máy chủ. Thử lại nhé.',
 }
 const NOTICE: Record<NoticeCode, (name: string) => string> = {
   timeout: (n) => `${n} chưa quay lại nên cả đội về phòng chờ.`, left: (n) => `${n} đã rời phòng nên ván chơi dừng lại.`,
@@ -63,12 +66,12 @@ export function startOnline(app: App) {
     const name = $<HTMLInputElement>('name').value.trim(), buttons = [...$('home').querySelectorAll('button')]
     try { localStorage.setItem(nameKey, name) } catch { /* bỏ qua */ }
     say('home-msg', socket.connected ? '' : 'Đang chờ máy chủ…'); for (const b of buttons) b.disabled = true
-    const r = await call(event, { ...q, name }, 75_000)
+    const r = await call(event, { ...q, name, pass: teamPass() }, 75_000)
     for (const b of buttons) b.disabled = false
     if (r.ok) { keep({ code: r.code!, token: r.token!, ...(seat?.save ? { save: seat.save } : {}) }); say('home-msg', ''); refresh() } else { seat = null; say('home-msg', ERROR[r.error!] ?? ERROR.offline!) }
   }
   async function resume(s: Saved, sure: boolean) {
-    const r = await call('room:resume', { ...s, sure })
+    const r = await call('room:resume', { ...s, sure, pass: teamPass() })
     if (r.ok) keep({ ...s, ...(seat?.save ? { save: seat.save } : {}) })
     return r
   }
@@ -108,6 +111,7 @@ export function startOnline(app: App) {
     if (r.pause?.mine && !busy && !document.hidden && built === r.match?.n && r.match.phase === 'playing' && !claiming) { claiming = true; void call('room:away', { away: false }).then(() => { claiming = false }) }
   })
   socket.on('room:save', (save: string) => { seat = { ...(seat ?? { code: '', token: '' }), save }; if (seat.token) keep(seat) })
+  socket.on('room:progress', (p: Progress) => keepTeam(p))
   socket.on('room:notice', (n: { code: NoticeCode; name?: string }) => { say('lobby-msg', NOTICE[n.code](n.name ?? '')) })
   socket.on('room:replaced', () => home('Phòng đang mở ở một tab khác, hoặc bạn đã vắng quá lâu.'))
 
@@ -176,19 +180,19 @@ export function startOnline(app: App) {
       const p = room!.players[i], li = document.createElement('li'), name = document.createElement('b'), note = document.createElement('span')
       li.dataset.state = !p ? 'empty' : p.present ? 'on' : 'off'
       name.textContent = p ? p.name : i === 2 ? 'Người thứ ba' : 'Đang chờ…'
-      note.textContent = !p ? (i === 2 ? 'Có thì vui hơn, không bắt buộc' : 'Gửi mã phòng cho bạn bè') : [p.id === room!.you && 'Bạn', p.id === room!.hostId && 'Chủ phòng', p.present ? (room!.match ? (room!.match.roles[p.id] ? 'Đang chơi' : 'Chờ ván sau') : 'Sẵn sàng') : 'Mất kết nối'].filter(Boolean).join(', ')
+      note.textContent = !p ? (i === 2 ? 'Có thì vui hơn, không bắt buộc' : 'Gửi mã phòng cho bạn bè') : [p.id === room!.you && 'Bạn', p.id === room!.hostId && 'Chủ phòng', `Xong ${p.done} màn`, p.present ? (room!.match ? (room!.match.roles[p.id] ? 'Đang chơi' : 'Chờ ván sau') : 'Sẵn sàng') : 'Mất kết nối'].filter(Boolean).join(', ')
       li.append(name, note)
       return li
     }))
-    const strip = $('level-row'), look = `${room.levelId} ${host} ${!!room.match}`
-    if (strip.dataset.look !== look) { strip.dataset.look = look; const was = strip.scrollLeft; strip.replaceChildren(...(Object.keys(levels) as LevelId[]).map((id) => {
-      const b = document.createElement('button')
-      b.append(app.thumb(id), app.levelName[id]); b.setAttribute('aria-pressed', String(id === room!.levelId)); b.disabled = !host || !!room!.match
-      b.onclick = async () => { const r = await call('room:level', { levelId: id }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? '') }
-      return b
-    })); strip.scrollLeft = was; strip.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
+    const slow = room.players.filter((p) => p.present && p.done === room!.done.length), ahead = room.players.some((p) => p.present && p.done > room!.done.length)
+    // Tiến trình cả đội tính theo người mới nhất, nên nói rõ là đang theo ai.
+    $('level-progress').textContent = `${progressText(room.done)}${ahead && slow.length ? `, tính theo ${slow.map((p) => p.name).join(' và ')}` : ''}`
+    const strip = $('level-row'), look = `${room.levelId} ${host} ${!!room.match} ${room.done.length} ${room.open.length}`
+    if (strip.dataset.look !== look) { strip.dataset.look = look; const was = strip.scrollLeft; strip.replaceChildren(...levelCards({
+      ids: Object.keys(levels) as LevelId[], done: room.done, open: (id) => room!.open.includes(id), picked: room.levelId, name: (id) => app.levelName[id], thumb: app.thumb, frozen: !host || !!room.match, go: 'Tới lượt',
+      pick: async (levelId) => { const r = await call('room:level', { levelId }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? '') } })); strip.scrollLeft = was; strip.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
     const start = $<HTMLButtonElement>('start-btn')
-    start.hidden = !host; start.disabled = here < 2 || !!room.match; start.textContent = here < 2 ? 'Cần thêm 1 người' : `Bắt đầu với ${here} người`
+    start.hidden = !host; start.disabled = here < 2 || !!room.match; start.textContent = here < 2 ? 'Cần thêm 1 người' : `Bắt đầu ${CAMPAIGN.includes(room.levelId) ? `màn ${CAMPAIGN.indexOf(room.levelId) + 1}` : 'Sân tập'} với ${here} người`
     $('wait-text').hidden = host; $('wait-text').textContent = room.match ? 'Phòng đang chơi dở. Bạn sẽ vào từ ván sau.' : `Chờ ${room.players.find((p) => p.id === room!.hostId)?.name} bắt đầu…`
   }
   const POOL = { fire: 'lửa', water: 'nước', acid: 'axít' }
@@ -218,12 +222,17 @@ export function startOnline(app: App) {
     $('win').hidden = match.phase !== 'results'
     if (match.phase === 'results') {
       app.closeMenu(); $('match').hidden = true
-      if (shownResult !== match.n) { shownResult = match.n; $('win-text').replaceChildren(...app.summary(match.result!)) }
+      if (shownResult !== match.n) { shownResult = match.n; app.winTitle(match.levelId); $('win-text').replaceChildren(...app.summary(match.result!)) }
       const here = r.players.filter((p) => p.present).length
       const again = $<HTMLButtonElement>('win-btn'); again.textContent = here < 2 ? 'Cần thêm 1 người' : 'Chơi lại, đổi vai'; again.disabled = here < 2
-      const next = $<HTMLButtonElement>('win-next'); next.hidden = !host || here < 2 || !nextLevel[match.levelId]; again.classList.toggle('main', next.hidden)
+      // Ai trong đội cũng có nút này; server chỉ chuyển màn khi tất cả đã bấm.
+      const next = $<HTMLButtonElement>('win-next'), agreed = r.agree.includes(r.you), names = (l: typeof r.players) => l.map((p) => p.name).join(' và ')
+      const others = r.players.filter((p) => match.roles[p.id] && p.id !== r.you), gone = others.filter((p) => !p.present), left = others.filter((p) => !r.agree.includes(p.id)), ready = others.filter((p) => r.agree.includes(p.id))
+      next.hidden = !nextLevel[match.levelId]; next.disabled = agreed || here < 2; next.textContent = agreed ? 'BẠN ĐÃ ĐỒNG Ý' : 'MÀN TIẾP THEO'; again.classList.toggle('main', next.hidden)
       again.hidden = $('win-lobby').hidden = !host
-      $('win-wait').hidden = host; $('win-wait').textContent = `Chờ ${r.players.find((p) => p.id === r.hostId)?.name} chọn ván tiếp theo…`
+      $('win-wait').hidden = false
+      $('win-wait').textContent = here < 2 ? 'Cần ít nhất 2 người để chơi tiếp.' : gone.length ? `Đang chờ ${names(gone)} quay lại…` : next.hidden ? (host ? '' : `Chờ ${r.players.find((p) => p.id === r.hostId)?.name} chọn ván tiếp theo…`)
+        : agreed ? `Chờ ${names(left)} đồng ý…` : ready.length ? `${names(ready)} đã sẵn sàng, đang chờ bạn.` : 'Cả đội cùng bấm thì sang màn mới.'
     }
   }
 
@@ -244,7 +253,7 @@ export function startOnline(app: App) {
     const r = await resume(old, false)
     if (!r.ok) { if (r.error === 'not-found') write(local, null); say('home-msg', r.error === 'not-found' ? 'Phòng cũ không còn nữa. Tạo phòng mới nhé.' : ERROR[r.error!] ?? ERROR.offline!); refresh() }
   }
-  app.onAgain((levelId) => void call('room:start', levelId ? { levelId } : {}))
+  app.onAgain((next) => void (next ? call('room:next', { n: room?.match?.n ?? 0 }) : call('room:start')))
   $('win-lobby').onclick = () => void call('room:stop')
   $('vote-btn').onclick = () => { void call('game:restart'); app.closeMenu() }
   $('start-btn').onclick = async () => { say('lobby-msg', ''); const r = await call('room:start'); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? ERROR.offline!) }

@@ -2,14 +2,15 @@
 import { browser, check, errors, person, result, serve } from './table.mjs'
 const server = await serve(), phone = { width: 844, height: 390 }
 async function memory() {
-  const a = await person(server.port, 'An', phone); await a.open(); const p = a.page, cdp = await a.ctx.newCDPSession(p); await cdp.send('HeapProfiler.enable')
+  const a = await person(server.port, 'An', phone, { all: true }); await a.open(); const p = a.page, cdp = await a.ctx.newCDPSession(p); await cdp.send('HeapProfiler.enable')
   const look = async () => { await cdp.send('HeapProfiler.collectGarbage'); await p.waitForTimeout(100); await cdp.send('HeapProfiler.collectGarbage'); const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters'), { usedSize } = await cdp.send('Runtime.getHeapUsage'); return { mb: usedSize / 1048576, nodes, jsEventListeners, objects: await p.evaluate(() => scene.children.length), textures: await p.evaluate(() => Object.keys(scene.textures.list).length) } }
   const round = async (n) => { for (let i = 0; i < n; i++) {
     await p.evaluate(() => { const s = scene.state; s.phase = 'PLAYING'; Object.assign(s.players[0], { x: 3, y: 60 }) }); await p.waitForFunction((k) => scene.state.resets >= k && scene.state.phase !== 'PLAYER_DIED', (await p.evaluate(() => scene.state.resets)) + 1).catch(() => {})
   } }
-  const maps = async (n) => { for (let i = 0; i < n; i++) { await p.click('#pause-btn'); const all = await p.$$eval('#options select option', (o) => o.map((q) => q.value)); await p.selectOption('#options select', all[(i * 2 + 1) % all.length]); await p.click('#resume-btn') } }
+  const all = await p.evaluate(() => Object.keys(levels))
+  const maps = async (n) => { for (let i = 0; i < n; i++) { await a.choose(all[(i * 2 + 1) % all.length]) } }
   const rooms = async (n) => { for (let i = 0; i < n; i++) { await p.click('#create-btn'); await p.waitForFunction(() => online.room); await p.click('#leave-btn'); await p.waitForFunction(() => !online.room) } }
-  await rooms(2); await p.click('#solo-btn'); await maps(23); await round(3); const same = () => p.evaluate(() => scene.map.id), back = async () => { await p.click('#pause-btn'); await p.selectOption('#options select', 'temple'); await p.click('#resume-btn'); await p.waitForTimeout(500) }; await back(); const at = await same(), one = await look()
+  await rooms(2); await p.click('#solo-btn'); await maps(23); await round(3); const same = () => p.evaluate(() => scene.map.id), back = async () => { await a.choose('temple'); await p.waitForTimeout(500) }; await back(); const at = await same(), one = await look()
   await maps(46); await round(15); await p.click('#pause-btn'); await p.click('#home-btn'); await rooms(8); await p.click('#solo-btn'); await back(); const two = await look(); check(at === await same(), 'Hai lần đo ở cùng một màn')
   check(two.mb - one.mb < 3 && two.nodes - one.nodes < 300 && two.jsEventListeners - one.jsEventListeners < 40 && two.objects <= one.objects + 10 && two.textures <= one.textures + 2,
     `Chơi lâu không phình bộ nhớ: ${one.mb.toFixed(1)} → ${two.mb.toFixed(1)} MB, phần tử trang ${one.nodes} → ${two.nodes}, bộ nghe ${one.jsEventListeners} → ${two.jsEventListeners}, vật thể ${one.objects} → ${two.objects}, ảnh ${one.textures} → ${two.textures}`)
@@ -25,7 +26,7 @@ async function slow() {
 }
 async function safety() {
   // Mạng 3G chậm, tên có mã độc, và đầu mục bảo vệ của trang không chặn nhầm game.
-  const a = await person(server.port, 'An', phone), b = await person(server.port, 'Bình', phone), bad = []
+  const a = await person(server.port, 'An', phone, { all: true }), b = await person(server.port, 'Bình', phone), bad = []
   for (const x of [a, b]) x.page.on('console', (m) => { if (/Content Security Policy|Refused/i.test(m.text())) bad.push(m.text()) })
   const cdp = await a.ctx.newCDPSession(a.page); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 200, downloadThroughput: 1.5e6 / 8, uploadThroughput: 5e5 / 8 })
   const t = Date.now(); await a.open(); check(Date.now() - t < 6000, `Mạng 1,5 Mb/giây: mở trang lần đầu mất ${((Date.now() - t) / 1000).toFixed(1)} giây`)

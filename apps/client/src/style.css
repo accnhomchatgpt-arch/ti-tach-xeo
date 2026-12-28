@@ -113,11 +113,18 @@ button:disabled { opacity: .55; cursor: default; }
 #match-team { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } #match-team li { padding: 4px 14px; border-radius: 16px; color: #fff; font-weight: 700; }
 #match p { max-width: 30em; } #net { z-index: 20; }
 #guide ul { margin: 0; padding-left: 1.2em; max-width: 32em; text-align: left; font-size: 17px; display: grid; gap: 6px; } #guide, #settings, #keys { z-index: 6; }
-#level-row { flex-wrap: nowrap; justify-content: flex-start; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px; scrollbar-width: thin; } #level-row button { flex: none;  display: grid; justify-items: center; gap: 2px; padding: 5px 5px 2px; border-radius: 14px; } #level-row canvas { display: block; width: min(108px, 13vw); border-radius: 9px; } .screen #level-row button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--sun); }
+#level-row { flex-wrap: nowrap; justify-content: flex-start; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px; scrollbar-width: thin; } #level-row .level { flex: none; width: calc(min(108px, 13vw) + 10px); }
+/* Thẻ màn chơi, dùng chung cho phòng chờ và bảng chọn màn. */
+.level { display: grid; align-content: start; justify-items: center; gap: 2px; padding: 5px 5px 3px; border-radius: 14px; line-height: 1.15; } .level[data-state=done], .level[data-state=now] { opacity: 1; } .level[data-state=locked] { opacity: .85; color: #52647a; }
+.level .art { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #c4d3dc; } .level canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.level i { position: absolute; display: grid; place-items: center; border-radius: 50%; } .level i svg { width: 100%; } .level .tick { right: 4px; top: 4px; width: 26px; height: 26px; padding: 4px; background: #3e780a; color: #fff; box-shadow: 0 0 0 2px #fff; } .level .lock { width: 34px; color: #52647a; }
+.level em { position: absolute; inset: auto 0 0; padding: 1px 4px; background: var(--sun); color: var(--ink); font-style: normal; font-size: 14px; font-weight: 800; } .screen .level[aria-pressed=true], #levels-grid .level[aria-pressed=true] { background: var(--ink); color: #fff; box-shadow: 0 0 0 3px var(--sun); }
+#levels { width: min(860px, 94%); justify-items: stretch; } #levels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; } #levels { padding-top: 0; } #levels .top { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding: 12px 0 8px; background: var(--paper); } #levels-close { margin-left: auto; }
+.progress { font-weight: 700; } #win-open { font-weight: 800; color: #3e780a; }
 #toast { position: absolute; z-index: 6; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; padding: 6px 18px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; pointer-events: none; }
 [data-screen=match] .chip, [data-screen=match] .card { cursor: default; } [data-screen=match] .chip[data-in=false], [data-screen=match] .card[aria-pressed=false] { visibility: hidden; }
 @media (orientation: portrait) { .screen { grid-template-columns: minmax(0, 420px); } }
 @media (max-height: 420px) and (orientation: landscape) { .side { gap: 7px; } .form { padding: 10px 14px; } .screen { gap: 16px 32px; padding-block: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); } #slots { gap: 5px; } #slots li { padding: 4px 14px; } }
 
-@media (max-width: 520px) { .actions { grid-template-columns: minmax(0, 1fr); } #trio canvas { width: min(300px, 74vw); } #level-row canvas { width: 26vw; } }
+@media (max-width: 520px) { .actions { grid-template-columns: minmax(0, 1fr); } #trio canvas { width: min(300px, 74vw); } #level-row .level { width: 30vw; } }
 @media (max-width: 760px) { #keys-grid { grid-template-columns: minmax(0, 1fr); } }

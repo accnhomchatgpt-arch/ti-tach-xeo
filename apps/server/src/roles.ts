@@ -15,10 +15,12 @@ function* pick<T>(from: readonly T[], n: number): Generator<T[]> {
  * Chọn nhân vật và vai puzzle cho từng người, theo đúng thứ tự `players`.
  * Mọi cách phân vai của level đều đã qua kiểm tra, nên chỉ còn chọn cách ít lặp lại nhất:
  * ưu tiên nhân vật người đó ít chơi, rồi vai puzzle ít giữ, rồi nhân vật ít xuất hiện trong phòng.
+ * `keep`: nhân vật phải giữ nguyên của từng người, dùng khi cả đội đi tiếp sang màn sau.
  */
-export function assignRoles(players: readonly History[], used: Partial<Record<Role, number>>, random: () => number): Assignment {
+export function assignRoles(players: readonly History[], used: Partial<Record<Role, number>>, random: () => number, keep: (Role | undefined)[] = []): Assignment {
   let best: Assignment[] = [], low = Infinity
   for (const roles of pick(ROLES, players.length)) for (const seats of pick(players.map((_, i) => i), players.length)) {
+    if (roles.some((r, i) => keep[i] && keep[i] !== r)) continue
     let score = 0
     players.forEach((h, i) => {
       const role = roles[i]!

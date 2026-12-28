@@ -60,9 +60,9 @@ const two = only && only !== 'two' ? null : await game('temple', ['An', 'Bình']
 if (two) {
   const [a, b] = two.team, was = await a.role()
   await a.shot('n-results')
-  check(await b.page.isHidden('#win-btn') && (await b.page.textContent('#win-wait')).includes('Người chơi'), 'Màn kết quả: chỉ chủ phòng chọn được ván tiếp theo')
-  await a.page.click('#win-next'); await everyone(two.team, () => online.room.match?.n === 2 && online.room.match.levelId === 'relay' && scene.map.id === 'relay' && online.link && !online.link.halted && document.querySelector('#match').hidden)
-  check((await a.role()) !== was && (await b.page.isHidden('#win')), 'Bấm Màn tiếp theo ở màn kết quả: cả đội sang màn kế, đã đổi vai')
+  check(await b.page.isHidden('#win-btn') && await b.page.isVisible('#win-next') && await a.page.isVisible('#win-next'), 'Màn kết quả: ai cũng có nút Màn tiếp theo, chỉ chủ phòng có nút chơi lại')
+  await a.page.click('#win-next'); await a.page.waitForTimeout(1500); check((await a.room()).match.n === 1, 'Một người bấm thì chưa chuyển màn'); await b.page.click('#win-next'); await everyone(two.team, () => online.room.match?.n === 2 && online.room.match.levelId === 'relay' && scene.map.id === 'relay' && online.link && !online.link.halted && document.querySelector('#match').hidden)
+  check((await a.role()) === was && (await b.page.isHidden('#win')), 'Bấm Màn tiếp theo ở màn kết quả: cả đội cùng bấm thì sang màn kế, ai giữ nhân vật nấy')
 
 }
 

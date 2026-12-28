@@ -58,6 +58,7 @@ Mở **https://ti-tach-xeo.onrender.com** trên từng máy. Nên có ít nhất
 | 3b | Chơi tiếp các màn 2 tới 21 | Ghi màn nào quá khó, quá dễ hoặc khó hiểu | |
 | 3c | Chơi các màn 22 tới 29 | Dây không giật, chữ và nhân vật đủ to, về đúng cờ, không ai bế tắc | |
 | 3d | Chơi các màn 30 tới 34 | Tìm được đường, nút Bản đồ dễ bấm và dễ hiểu, máy không giật, không ai bế tắc | |
+| 3e | Thắng một màn, cùng bấm MÀN TIẾP THEO, đóng trình duyệt rồi mở lại | Cả đội sang cùng một màn, mở lại vẫn còn tiến trình | |
 | 4 | Vừa giữ nút chạy vừa bấm nhảy | Nhảy ngay, không mất nút chạy | |
 | 5 | Để ý khi cả hai cùng chạy | Hình mượt, đồng đội không giật | |
 | 6 | Nghe nhạc và tiếng động bằng loa ngoài | Có tiếng, không rè, không quá to | |

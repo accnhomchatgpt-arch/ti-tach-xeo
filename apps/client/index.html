@@ -44,6 +44,7 @@
     <div id="trio"></div>
     <p class="title">Tí Tách Xèo</p>
     <p class="lead">Hai hoặc ba người, mỗi người một điện thoại, cùng thoát khỏi ngôi đền.</p>
+    <p id="home-progress" class="progress" hidden></p>
   </div>
   <div class="side form">
     <label>Tên của bạn <input id="name" maxlength="12" autocomplete="nickname" placeholder="Người chơi"></label>
@@ -60,6 +61,7 @@
     <p>Mã phòng</p>
     <p id="code" class="title"></p>
     <div class="links"><button id="copy-btn">Sao chép link</button><button id="share-btn">Chia sẻ</button></div>
+    <p id="level-progress" class="progress"></p>
     <div id="level-row" class="option" aria-label="Màn chơi"></div>
   </div>
   <div class="side form">
@@ -83,7 +85,7 @@
     <li><b data-ink="fire">Tách</b> chỉ lội được hồ lửa, <b data-ink="water">Tí</b> chỉ lội hồ nước, <b data-ink="acid">Xèo</b> chỉ lội hồ axít.</li>
     <li>Nút sáng màu nào thì điều khiển cửa, cầu hay thang máy màu đó.</li>
     <li>Một người gặp nạn thì cả đội làm lại màn.</li>
-    <li>Mọi người cùng đứng ở cửa của mình là thắng.</li>
+    <li>Mọi người cùng đứng ở cửa của mình là thắng, và màn tiếp theo được mở khóa.</li>
   </ul>
   <button id="guide-close" class="main">Đã hiểu</button>
 </section>
@@ -94,9 +96,10 @@
   <button id="net-stop">Về phòng chờ ngay</button>
 </section>
 <section id="win" class="sheet" hidden>
-  <h2>Cả đội đã thoát!</h2>
+  <h2 id="win-title">Cả đội đã thoát!</h2>
   <div id="win-text"></div>
-  <div class="links"><button id="win-next" class="main" hidden>Màn tiếp theo</button><button id="win-btn" class="main">Chơi lại</button><button id="win-lobby" hidden>Về phòng chờ</button></div>
+  <p id="win-open" hidden></p>
+  <div class="links"><button id="win-next" class="main" hidden>MÀN TIẾP THEO</button><button id="win-btn" class="main">Chơi lại</button><button id="win-lobby" hidden>Về phòng chờ</button></div>
   <p id="win-wait" hidden></p>
 </section>
 <section id="menu" class="sheet" hidden>
@@ -116,6 +119,10 @@
   </div>
   <div id="options"></div>
   <p id="ios-tip" hidden>Trên iPhone: bấm Chia sẻ, rồi “Thêm vào MH chính” để chơi toàn màn hình.</p>
+</section>
+<section id="levels" class="sheet" hidden>
+  <div class="top"><h2>Chọn màn</h2><p id="levels-progress" class="progress"></p><button id="levels-close" class="main">Đóng</button></div>
+  <div id="levels-grid"></div>
 </section>
 <section id="settings" class="sheet" hidden>
   <h2>Cài đặt</h2>

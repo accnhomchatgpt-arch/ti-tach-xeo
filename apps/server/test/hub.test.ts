@@ -1,18 +1,21 @@
 import type { GameState } from '@trio/game-core'
-import { levels } from '@trio/levels'
-import { cleanCode, levelHash, type Frames, type RoomView, type Seat } from '@trio/protocol'
+import { levels, type LevelId } from '@trio/levels'
+import { cleanCode, levelHash, type Frames, type Progress, type RoomView, type Seat } from '@trio/protocol'
+import { CAMPAIGN } from '@trio/levels/progress.ts'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Hub, MAX_ROOMS, TIMES } from '../src/hub.ts'
+import { openPass, seal, sealPass } from '../src/save.ts'
 
-let clock = 0, hub: Hub, seen: Record<string, RoomView>, saves: Record<string, string>, log: string[], syncs: Record<string, { n: number; state: GameState }[]>, frames: Record<string, Frames[]>
-const boot = (secret = 's') => new Hub({ secret, now: () => clock, send: (conn, event, ...args) => {
+let clock = 0, hub: Hub, seen: Record<string, RoomView>, saves: Record<string, string>, passes: Record<string, Progress>, log: string[], syncs: Record<string, { n: number; state: GameState }[]>, frames: Record<string, Frames[]>
+const boot = (secret = 's', openAll = false) => new Hub({ secret, openAll, now: () => clock, send: (conn, event, ...args) => {
   if (event === 'room:state') seen[conn] = structuredClone(args[0]) as RoomView
   else if (event === 'room:save') saves[conn] = args[0] as string
+  else if (event === 'room:progress') passes[conn] = args[0] as Progress
   else if (event === 'game:sync') (syncs[conn] ??= []).push(structuredClone(args[0]) as { n: number; state: GameState })
   else if (event === 'game:frames') (frames[conn] ??= []).push(args[0] as Frames)
   else log.push(`${conn} ${event} ${JSON.stringify(args[0] ?? '')}`)
 } })
-beforeEach(() => { clock = 1e6; seen = {}; saves = {}; log = []; syncs = {}; frames = {}; hub = boot() })
+beforeEach(() => { clock = 1e6; seen = {}; saves = {}; passes = {}; log = []; syncs = {}; frames = {}; hub = boot() })
 const wait = (ms: number) => { for (let t = 0; t < ms; t += 250) { clock += 250; hub.tick() } }
 const trio = (n = 3) => { const a = hub.create('a', 'An'), seats: Record<string, Seat> = { a }; if (n > 1) seats.b = hub.join('b', a.code, 'Bình'); if (n > 2) seats.c = hub.join('c', a.code, 'Chi'); return seats }
 const ready = (...conns: string[]) => { for (const c of conns) { const m = seen[c]!.match!; hub.ready(c, m.n, levelHash(levels[m.levelId])) } }
@@ -144,7 +147,7 @@ describe('đang chơi', () => {
     expect(seen.a!.match).toMatchObject({ phase: 'results', result: { time: 1800, resets: 0 } }); expect(seen.b!.match!.result!.gems[0]).toBe(true)
     hub.drop('b'); expect(seen.a!.pause).toBeNull(); wait(61000); expect(seen.a!.match!.phase).toBe('results')
     // Chủ phòng chọn "Màn tiếp theo" khi chỉ còn một mình thì bị từ chối và màn không đổi.
-    const { levelId } = seen.a!; expect(() => hub.start('a', levelId === 'lab' ? 'temple' : 'lab')).toThrow(); expect(seen.a!.levelId).toBe(levelId)
+    const { levelId } = seen.a!; hub.next('a', 1); wait(500); expect(seen.a!.match).toMatchObject({ n: 1, phase: 'results' }); expect(seen.a!.levelId).toBe(levelId)
     expect(() => hub.start('a')).toThrow('too-few'); hub.join('c', seen.a!.code, 'Chi'); hub.start('a'); expect(seen.a!.match).toMatchObject({ n: 2, phase: 'loading' }); expect(role('a')).not.toBe(was)
   })
   it('về phòng chờ từ màn kết quả', () => { begin(); room().sim!.state.phase = 'LEVEL_COMPLETE'; hold(['a', 'b'], 0, 110); hub.stop('a'); expect(seen.b!.match).toBeNull(); expect(log).toEqual([]) })
@@ -154,4 +157,66 @@ describe('đang chơi', () => {
     hold([], 0, 40, ['a']); const late = room().sim!.state.tick; hub.input('a', n, late, [0, 4, 0, 0]); hold([], 0, 2, ['a']); expect(room().sim!.lateInputs).toBeGreaterThan(0); expect(room().sim!.state.players.find((p) => p.role === role('a'))!.vy).toBeLessThan(0)
   })
   it('input rác hay quá xa tương lai bị bỏ', () => { begin(); hub.input('a', 1, 1e9, [RIGHT]); hub.input('a', 7, 1, [RIGHT]); hub.input('zz', 1, 1, [RIGHT]); const at = x('a'); go(20); expect(x('a')).toBe(at) })
+})
+
+describe('tiến trình mở khóa', () => {
+  const [one, two, three] = CAMPAIGN as [LevelId, LevelId, LevelId]
+  const room = () => [...hub.rooms.values()][0]!, conns = (n: number) => ['a', 'b', 'c'].slice(0, n)
+  const play = () => { ready(...Object.keys(seen).filter((c) => role(c) && !gone.has(c))) }, gone = new Set<string>()
+  /** Cho đội thắng ván đang chơi, đi đúng đường của server. */
+  const win = (cs: string[]) => { room().sim!.state.phase = 'LEVEL_COMPLETE'; for (let i = 0; i < 110; i++) { for (const c of cs) hub.input(c, seen[c]!.match!.n, room().sim!.state.tick + 1, [0]); hub.advance() } }
+  const passFor = (k: number) => sealPass(CAMPAIGN.slice(0, k), 's')
+  beforeEach(() => gone.clear())
+
+  it('phòng mới chỉ mở màn đầu; chọn màn khóa thì bị từ chối', () => {
+    trio(); expect(seen.a!.levelId).toBe(one); expect(seen.a!.open.filter((id) => id !== 'training')).toEqual([one]); expect(seen.a!.done).toEqual([])
+    for (const id of CAMPAIGN.slice(1)) expect(() => hub.level('a', id)).toThrow('locked'); expect(seen.b!.levelId).toBe(one)
+  })
+  for (const n of [2, 3]) it(`${n} người thắng: cả đội cùng được ghi; phải đủ mọi người bấm thì mới sang màn sau, ai giữ nhân vật nấy`, () => {
+    const cs = conns(n); trio(n); hub.start('a'); play(); for (const c of cs) expect(passes[c]!.done).toEqual([]); win(cs)
+    for (const c of cs) { expect(passes[c]!.done).toEqual([one]); expect(openPass(passes[c]!.pass, 's')).toEqual([one]); expect(seen[c]!.done).toEqual([one]) }
+    const before = Object.fromEntries(cs.map((c) => [c, role(c)]))
+    for (const c of cs.slice(0, -1)) { hub.next(c, 1); hub.next(c, 1); wait(1000); expect(seen.a!.match).toMatchObject({ n: 1, phase: 'results' }) }
+    expect(seen.a!.agree).toHaveLength(n - 1)
+    hub.next(cs.at(-1)!, 1); for (const c of cs) { expect(seen[c]!.match).toMatchObject({ n: 2, phase: 'loading', levelId: two }); expect(seen[c]!.match).toEqual(seen.a!.match); expect(role(c)).toBe(before[c]) }
+    play(); expect(room().sim!.state.phase).not.toBe('LEVEL_COMPLETE'); hub.next('a', 1); expect(seen.a!.agree).toEqual([]) // tin cũ tới muộn thì bỏ qua
+  })
+  it('chưa thắng thì không ai mở được gì: bỏ cuộc, rời phòng, chơi lại đều không tính', () => {
+    trio(2); hub.start('a'); play(); hub.next('a', 1); hub.next('b', 1); hub.restart('a'); hub.restart('b'); expect(seen.a!.match).toMatchObject({ n: 1, levelId: one, phase: 'playing' })
+    hub.stop('a'); expect(passes.a!.done).toEqual([]); expect(() => hub.level('a', two)).toThrow('locked')
+  })
+  it('đã đồng ý rồi mất kết nối: chờ quay lại; quay lại thì cả đội đi tiếp', () => {
+    const { b } = trio(); hub.start('a'); play(); win(conns(3)); hub.next('b', 1); hub.drop('b'); hub.next('a', 1); hub.next('c', 1); wait(60_000)
+    expect(seen.a!.match).toMatchObject({ n: 1, phase: 'results' }); const was = role('b')
+    delete seen.b; hub.resume('b2', b!.code, b!.token, true); wait(250); expect(seen.b2!.match).toMatchObject({ n: 2, levelId: two }); expect(role('b2')).toBe(was)
+  })
+  it('người vắng mất ghế sau 3 phút: những người còn lại đã đồng ý thì đi tiếp với đội 2 người', () => {
+    trio(); hub.start('a'); play(); win(conns(3)); hub.drop('c'); const was = [role('a'), role('b')]; hub.next('a', 1); hub.next('b', 1); wait(TIMES.seat - 1000); expect(seen.a!.match!.n).toBe(1)
+    wait(1500); expect(seen.a!.match).toMatchObject({ n: 2, levelId: two }); expect(seen.a!.match!.slots).toHaveLength(2); expect([role('a'), role('b')]).toEqual(was)
+  })
+  it('tiến trình mang sang phòng khác; đội tính theo người mới nhất', () => {
+    const { code } = hub.create('a', 'An', passFor(5)); expect(seen.a!.levelId).toBe(CAMPAIGN[5]); expect(seen.a!.done).toHaveLength(5); hub.level('a', CAMPAIGN[3]!)
+    hub.join('b', code, 'Bình', passFor(2)); expect(seen.a!.levelId).toBe(three); expect(seen.b!.done).toHaveLength(2); expect(seen.a!.players.map((p) => p.done)).toEqual([5, 2]); expect(() => hub.level('a', CAMPAIGN[4]!)).toThrow('locked')
+    hub.start('a'); play(); win(['a', 'b']); expect(passes.a!.done).toHaveLength(5); expect(passes.b!.done).toHaveLength(3)
+  })
+  it('người mới vào giữa chừng mà chưa mở màn sau thì ngồi chờ, không chặn đội và không bị kéo vào màn khóa', () => {
+    const { code } = hub.create('a', 'An', passFor(4)); hub.join('b', code, 'Bình', passFor(4)); hub.start('a'); play(); hub.join('c', code, 'Chi'); win(['a', 'b'])
+    expect(passes.c!.done).toEqual([]); hub.next('c', 1); expect(seen.a!.agree).toEqual([]); hub.next('a', 1); hub.next('b', 1)
+    expect(seen.a!.match).toMatchObject({ levelId: CAMPAIGN[5] }); expect(role('c')).toBeUndefined(); hub.stop('a'); expect(seen.c!.levelId).toBe(one)
+  })
+  it('tự sửa tiến trình hoặc dùng nhầm bản lưu phòng thì server không tin', () => {
+    const forged = `${Buffer.from(JSON.stringify({ k: 'pass', done: CAMPAIGN })).toString('base64url')}.${passFor(1).split('.')[1]}`
+    for (const bad of [forged, sealPass(CAMPAIGN, 'khoa-khac'), 'rac', '', seal({ v: 1, done: CAMPAIGN }, 's')]) { hub = boot(); hub.create('a', 'An', bad); expect(seen.a!.done, bad).toEqual([]) }
+    expect(openPass(seal({ k: 'pass', done: [three, 'la', 5, one, one] }, 's'), 's')).toEqual([one, three])
+  })
+  it('server khởi động lại: tiến trình vẫn còn', () => {
+    const { a, b } = trio(2); hub.start('a'); play(); win(['a', 'b']); const [sa, sb] = [saves.a!, saves.b!]; hub = boot(); hub.resume('b2', b!.code, b!.token, true, sb); hub.resume('a2', a!.code, a!.token, true, sa)
+    expect(seen.a2!.done).toEqual([one]); hub.level('a2', two); expect(seen.b2!.levelId).toBe(two)
+  })
+  it('về phòng chờ sau khi thắng thì đã chọn sẵn màn kế', () => { trio(2); hub.start('a'); play(); win(['a', 'b']); hub.stop('a'); expect(seen.b!.levelId).toBe(two) })
+  it('đi hết mọi màn theo thứ tự, xong màn cuối thì không còn màn kế', () => {
+    trio(2); hub.start('a')
+    for (const [i, id] of CAMPAIGN.entries()) { expect(seen.a!.match!.levelId).toBe(id); play(); win(['a', 'b']); expect(passes.a!.done).toHaveLength(i + 1); hub.next('a', i + 1); hub.next('b', i + 1) }
+    expect(seen.a!.match).toMatchObject({ phase: 'results', levelId: CAMPAIGN.at(-1) }); expect(seen.a!.done).toEqual(CAMPAIGN); expect(saves.a!.length).toBeLessThan(6000)
+  })
 })

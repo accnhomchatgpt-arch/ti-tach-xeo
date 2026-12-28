@@ -23,7 +23,7 @@ await team[0].click('#start-btn')
 /** Kịch bản nút bấm, tính trước bằng đúng vật lý của game, theo đúng vai server vừa chia. */
 const planFor = (id, slots) => { const s = new Script(compileLevel(levels[id], slots), ROLES.filter((r) => slots.includes(r))); SOLUTIONS[id](s, slots.length === 3); return s.log.map((q) => slots.map((r) => { const k = q[r] ?? NO_INPUT; return (k.left ? 1 : 0) | (k.right ? 2 : 0) | (k.jump ? 4 : 0) | (k.down ? 8 : 0) })) }
 async function play(level, n) {
-  await all(({ level, n }) => online.link && !online.link.halted && online.room.match.n === n && scene.map.id === level && document.querySelector('#match').hidden && document.querySelector('#win').hidden, { level, n })
+  await all(({ map, n }) => online.link && !online.link.halted && online.room.match.n === n && scene.map.id === map && document.querySelector('#match').hidden && document.querySelector('#win').hidden, { map: levels[level].id, n })
   const slots = await team[0].evaluate(() => online.room.match.slots), log = SOLUTIONS[level] ? planFor(level, slots) : null
   const zero = Math.max(...await Promise.all(team.map((p) => p.evaluate(() => online.link.tick)))) + 180
   await Promise.all(team.map((p) => p.evaluate(({ id, log, zero, n }) => {
@@ -52,7 +52,7 @@ async function play(level, n) {
 let level = first
 for (let n = 1; n <= Number(many) && level; n++) {
   if (!await play(level, n)) break
-  level = nextLevel[level]; if (level && n < Number(many)) await team[0].click('#win-next')
+  level = nextLevel[level]; if (level && n < Number(many)) await Promise.all(team.map((p) => p.click('#win-next')))
 }
 check(!errors.length, `Không có lỗi JavaScript ${errors.join('; ')}`); for (const p of team) await p.evaluate(() => online.socket.timeout(5000).emitWithAck('room:leave', {})).catch(() => {})
 await browser.close(); process.exit(failed ? 1 : 0)

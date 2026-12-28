@@ -46,7 +46,7 @@ check(!(await other.evaluate(() => online.room)) && !!(await binh.room()), 'Mở
 
 await an.page.click('#pause-btn'); await binh.wait(() => online.room.pause?.waiting[0] === 'An'); check(await an.page.isVisible('#menu') && await an.page.isHidden('#net'), 'An mở menu: cả đội chờ An')
 await an.page.click('#stop-btn'); await Promise.all(team.map((p) => p.wait(() => online.room && !online.room.match)))
-await an.page.click('#level-row button:has-text("Phòng thử")'); await chi.wait(() => online.room.levelId === 'lab')
+await an.page.click('#level-row [data-level=lab]'); await chi.wait(() => online.room.levelId === 'lab')
 await an.page.click('#start-btn'); await Promise.all(team.map(playing))
 const again = await Promise.all(team.map((p) => p.role()))
 check(again.every((r, i) => r !== roles[i]) && new Set(again).size === 3 && await chi.page.evaluate(() => scene.map.id === 'lab'), `Ván sau ở màn khác: ai cũng đổi vai: ${again.join(', ')}`)

@@ -23,6 +23,8 @@ export interface ServerOptions {
   perIp?: number
   /** Số phòng cùng lúc, tùy sức máy chủ. */
   maxRooms?: number
+  /** Mở mọi màn, chỉ để kiểm thử. */
+  openAll?: boolean
 }
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' }
@@ -66,7 +68,7 @@ export async function startServer(o: ServerOptions) {
     pingInterval: 2500, pingTimeout: 3500, maxHttpBufferSize: 8192, serveClient: false,
     cors: { origin: o.origins ?? [] }, allowRequest: (req, done) => done(null, allowed(req)),
   })
-  const hub = new Hub({ secret: o.secret, ...(o.maxRooms ? { maxRooms: o.maxRooms } : {}), send: (conn, event, ...args) => { io.to(conn).emit(event, ...(args as never)) } })
+  const hub = new Hub({ secret: o.secret, ...(o.maxRooms ? { maxRooms: o.maxRooms } : {}), openAll: o.openAll ?? false, send: (conn, event, ...args) => { io.to(conn).emit(event, ...(args as never)) } })
 
   const limit = o.perMinute ?? 30, tries = new Map<string, number>()
   const wipe = setInterval(() => tries.clear(), 60_000), beat = setInterval(() => hub.tick(), 250)
@@ -104,16 +106,19 @@ export async function startServer(o: ServerOptions) {
       }) as never)
     }
     const text = (v: unknown, max: number) => { if (typeof v !== 'string' || v.length > max) throw new Refused('bad-request'); return v }
+    /** Tiến trình hỏng hay quá dài thì coi như chưa có, không chặn người chơi vào phòng. */
+    const passOf = (q: Record<string, unknown>) => (typeof q.pass === 'string' && q.pass.length <= 4000 ? q.pass : undefined)
     /** Dò mã phòng bằng cách thử liên tục sẽ hết lượt. */
     const guard = <T>(f: () => T) => { if ((tries.get(ip) ?? 0) >= limit) throw new Refused('too-fast'); try { return f() } catch (e) { if (e instanceof Refused && e.code === 'not-found') spend(ip); throw e } }
 
-    on('room:create', (q) => { const name = text(q.name, 100); spend(ip); return hub.create(conn, name) })
-    on('room:join', (q) => { const code = cleanCode(text(q.code, 300)), name = text(q.name, 100); return guard(() => hub.join(conn, code, name)) })
-    on('room:resume', (q) => { const code = text(q.code, 10), token = text(q.token, 64), save = q.save === undefined ? undefined : text(q.save, 6000); return guard(() => hub.resume(conn, code, token, q.sure === true, save)) })
+    on('room:create', (q) => { const name = text(q.name, 100); spend(ip); return hub.create(conn, name, passOf(q)) })
+    on('room:join', (q) => { const code = cleanCode(text(q.code, 300)), name = text(q.name, 100); return guard(() => hub.join(conn, code, name, passOf(q))) })
+    on('room:resume', (q) => { const code = text(q.code, 10), token = text(q.token, 64), save = q.save === undefined ? undefined : text(q.save, 6000); return guard(() => hub.resume(conn, code, token, q.sure === true, save, passOf(q))) })
     on('room:leave', () => hub.leave(conn))
     on('room:level', (q) => { if (!isLevel(q.levelId)) throw new Refused('bad-request'); hub.level(conn, q.levelId) })
     on('room:ping', () => {})
-    on('room:start', (q) => { if (q.levelId !== undefined && !isLevel(q.levelId)) throw new Refused('bad-request'); hub.start(conn, q.levelId) })
+    on('room:start', () => hub.start(conn))
+    on('room:next', (q) => { if (typeof q.n !== 'number') throw new Refused('bad-request'); hub.next(conn, q.n) })
     on('room:stop', () => hub.stop(conn))
     on('room:away', (q) => hub.away(conn, q.away === true))
     on('game:ready', (q) => { if (typeof q.n !== 'number') throw new Refused('bad-request'); hub.ready(conn, q.n, text(q.hash, 16)) })

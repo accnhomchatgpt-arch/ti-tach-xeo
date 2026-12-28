@@ -12,7 +12,8 @@ export const errors = [], result = { failed: 0 }
 const t0 = Date.now()
 export const check = (ok, msg) => { console.log(ok ? 'ĐẠT ' : 'LỖI ', msg, `(${((Date.now() - t0) / 1000).toFixed(0)}s)`); if (!ok) result.failed++ }
 const options = { secret: 'thu-nghiem', clientDir: fileURLToPath(new URL('../apps/client/dist', import.meta.url)) }
-export const serve = (port = 0) => startServer({ ...options, port })
+/** Mặc định mở mọi màn để thử được màn bất kỳ; `progress.mjs` thử đúng luật mở khóa. */
+export const serve = (port = 0, openAll = true) => startServer({ ...options, port, openAll })
 
 /** `cut` ngắt mọi kết nối và không cho nối lại. `delay`, `jitter`: ms cho mỗi chiều, vẫn đúng thứ tự như TCP. */
 async function line(port, delay, jitter) {
@@ -34,12 +35,14 @@ async function line(port, delay, jitter) {
 }
 export const browser = await chromium.launch()
 /** `inject`: bài thử cần chèn mã của mình vào trang, điều mà quy tắc bảo vệ của server chặn. */
-export async function person(port, name, viewport, { delay = 0, jitter = 0, inject = false } = {}) {
+export async function person(port, name, viewport, { delay = 0, jitter = 0, inject = false, all = false } = {}) {
   const wire = await line(port, delay, jitter), phone = viewport.width < 1000
   const ctx = await browser.newContext({ viewport, hasTouch: phone, isMobile: phone, bypassCSP: inject })
   const page = await ctx.newPage(); page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(`${name}: ${e.stack}`)); await page.route('https://fonts.*/**', (r) => r.abort())
-  return { name, wire, page, ctx, async open(query = '') { await page.goto(`${wire.url}${query}#debug`); await page.waitForFunction(() => window.online?.socket.connected) },
+  return { name, wire, page, ctx, async open(query = '') { await page.goto(`${wire.url}${query}#debug${all ? '-all' : ''}`); await page.waitForFunction(() => window.online?.socket.connected) },
     room: () => page.evaluate(() => online.room), role: () => page.evaluate(() => online.room?.match?.roles[online.room.you]),
-    wait: (f, arg) => page.waitForFunction(f, arg, { timeout: 20000 }), shot: (n) => page.screenshot({ path: `${out}/${n}.png` }) }
+    wait: (f, arg) => page.waitForFunction(f, arg, { timeout: 20000 }), /** Chơi một mình: mở bảng chọn màn từ menu tạm dừng rồi bấm vào thẻ. */
+    async choose(id) { await page.click('#pause-btn'); await page.click('#options button'); await page.click(`#levels-grid [data-level="${id}"]`) },
+    shot: (n) => page.screenshot({ path: `${out}/${n}.png` }) }
 }

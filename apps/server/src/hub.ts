@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import type { Role } from '@trio/game-core'
-import { levels, type LevelId } from '@trio/levels'
+import { levels, nextLevel, type LevelId } from '@trio/levels'
+import { current, finish, isOpen, shared, tidy, type Done } from '@trio/levels/progress.ts'
 import { CODE_CHARS, CODE_LENGTH, levelHash, MAX_PLAYERS, NAME_LENGTH, type ErrorCode, type Match, type RoomView, type Seat, type ServerEvents } from '@trio/protocol'
 import { assignRoles, newHistory, type History } from './roles.ts'
-import { hashToken, seal, unseal } from './save.ts'
+import { hashToken, openPass, seal, sealPass, unseal } from './save.ts'
 import { Sim } from './sim.ts'
 
 /** Mili giây. Giá trị khởi điểm, chỉnh sau khi đo trên mạng thật. */
@@ -28,22 +29,22 @@ const QUIET_TICKS = 180
 /** Để cả đội xem cảnh chiến thắng trước khi hiện kết quả. */
 const CHEER_TICKS = 100
 
-interface Member { id: string; key: string; name: string; conn: string | null; away: boolean; goneAt: number | null; ready: number; readyBy: number; quiet: boolean; history: History }
-interface Room { code: string; members: Member[]; levelId: LevelId; count: number; used: Partial<Record<Role, number>>; match: Match | null; loadLeft: number; host: string; sim: Sim | null; running: boolean; hold: number; votes: Set<string>; voteLeft: number }
-interface Save { v: 1; at: number; code: string; levelId: LevelId; count: number; used: Room['used']; match: Match | null; members: Pick<Member, 'id' | 'key' | 'name' | 'history'>[] }
+interface Member { id: string; key: string; name: string; conn: string | null; away: boolean; goneAt: number | null; ready: number; readyBy: number; quiet: boolean; history: History; done: LevelId[] }
+interface Room { code: string; members: Member[]; levelId: LevelId; count: number; used: Partial<Record<Role, number>>; match: Match | null; loadLeft: number; host: string; sim: Sim | null; running: boolean; hold: number; votes: Set<string>; voteLeft: number; agree: Set<string> }
+interface Save { v: 1; at: number; code: string; levelId: LevelId; count: number; used: Room['used']; match: Match | null; members: Pick<Member, 'id' | 'key' | 'name' | 'history' | 'done'>[] }
 
 export class Refused extends Error { code: ErrorCode; constructor(code: ErrorCode) { super(code); this.code = code } }
 const refuse = (code: ErrorCode): never => { throw new Refused(code) }
 
 export type Send = <K extends keyof ServerEvents>(conn: string, event: K, ...args: Parameters<ServerEvents[K]>) => void
-export interface HubOptions { secret: string; send: Send; maxRooms?: number; now?: () => number; random?: () => number }
+export interface HubOptions { secret: string; send: Send; maxRooms?: number; /** Mở mọi màn, chỉ để kiểm thử. */ openAll?: boolean; now?: () => number; random?: () => number }
 
 const hashes = Object.fromEntries(Object.entries(levels).map(([id, file]) => [id, levelHash(file)]))
 export const isLevel = (id: unknown): id is LevelId => typeof id === 'string' && Object.hasOwn(levels, id)
 /** Bỏ ký tự điều khiển và ký tự ẩn, gộp khoảng trắng. */
 const cleanName = (name: string) => [...name.normalize('NFC').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, NAME_LENGTH).join('').trim()
 
-const idle = () => ({ sim: null, running: false, hold: 0, votes: new Set<string>(), voteLeft: 0 })
+const idle = () => ({ sim: null, running: false, hold: 0, votes: new Set<string>(), voteLeft: 0, agree: new Set<string>() })
 
 /** Mọi phòng chơi. Không biết gì về mạng: `conn` chỉ là một chuỗi, `send` là cách gửi tới nó. */
 export class Hub {
@@ -51,43 +52,45 @@ export class Hub {
   private seats = new Map<string, { room: Room; me: Member }>()
   private secret: string
   private maxRooms: number
+  private openAll: boolean
   private send: Send
   private now: () => number
   private random: () => number
   private lastTick: number
 
-  constructor(o: HubOptions) { this.secret = o.secret; this.maxRooms = o.maxRooms ?? MAX_ROOMS; this.send = o.send; this.now = o.now ?? Date.now; this.random = o.random ?? Math.random; this.lastTick = this.now() }
+  constructor(o: HubOptions) { this.secret = o.secret; this.maxRooms = o.maxRooms ?? MAX_ROOMS; this.openAll = o.openAll ?? false; this.send = o.send; this.now = o.now ?? Date.now; this.random = o.random ?? Math.random; this.lastTick = this.now() }
 
-  create(conn: string, name: string): Seat {
+  create(conn: string, name: string, pass?: string): Seat {
     if (this.seats.has(conn)) refuse('busy')
     if (this.rooms.size >= this.maxRooms) refuse('server-full')
     let code: string
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[Math.floor(this.random() * CODE_CHARS.length)]).join(''); while (this.rooms.has(code))
     const room: Room = { code, members: [], levelId: 'temple', count: 0, used: {}, match: null, loadLeft: 0, host: '', ...idle() }
     this.rooms.set(code, room)
-    return this.sit(room, conn, name)
+    room.levelId = current(openPass(pass, this.secret))
+    return this.sit(room, conn, name, pass)
   }
 
-  join(conn: string, code: string, name: string): Seat {
+  join(conn: string, code: string, name: string, pass?: string): Seat {
     if (this.seats.has(conn)) refuse('busy')
     const room = this.rooms.get(code) ?? refuse('not-found')
     if (room.members.length >= MAX_PLAYERS) refuse('full')
-    return this.sit(room, conn, name)
+    return this.sit(room, conn, name, pass)
   }
 
-  private sit(room: Room, conn: string, name: string): Seat {
+  private sit(room: Room, conn: string, name: string, pass?: string): Seat {
     const token = randomBytes(16).toString('base64url')
     const taken = new Set(room.members.map((m) => m.name))
     let label = cleanName(name)
     for (let i = 1; !label || taken.has(label); i++) label = `${cleanName(name).slice(0, NAME_LENGTH - 2) || 'Người chơi'} ${i}`
-    const me: Member = { id: randomBytes(4).toString('hex'), key: hashToken(token), name: label, conn, away: false, goneAt: null, ready: 0, readyBy: 0, quiet: false, history: newHistory() }
+    const me: Member = { id: randomBytes(4).toString('hex'), key: hashToken(token), name: label, conn, away: false, goneAt: null, ready: 0, readyBy: 0, quiet: false, history: newHistory(), done: openPass(pass, this.secret) }
     room.members.push(me)
     this.seats.set(conn, { room, me })
     this.push(room, true)
     return { code: room.code, token }
   }
 
-  resume(conn: string, code: string, token: string, sure: boolean, save?: string): Seat {
+  resume(conn: string, code: string, token: string, sure: boolean, save?: string, pass?: string): Seat {
     if (this.seats.has(conn)) refuse('busy')
     const key = hashToken(token)
     const room = this.rooms.get(code) ?? this.restore(code, key, save) ?? refuse('not-found')
@@ -98,7 +101,7 @@ export class Hub {
       this.send(me.conn, 'room:replaced')
     }
     // Kết nối mới phải báo đã tải xong màn thì ván mới tiếp tục.
-    Object.assign(me, { conn, away: false, quiet: false, goneAt: null, ready: 0, readyBy: this.now() + TIMES.load })
+    Object.assign(me, { conn, away: false, quiet: false, goneAt: null, ready: 0, readyBy: this.now() + TIMES.load, done: tidy([...me.done, ...openPass(pass, this.secret)]) })
     this.stall(room, me)
     this.seats.set(conn, { room, me })
     this.push(room, true)
@@ -113,7 +116,7 @@ export class Hub {
       code, levelId: s.levelId, count: s.count, used: s.used, loadLeft: TIMES.load, host: '', ...idle(),
       // Ván dựng lại từ đầu màn, nên mọi người phải tải xong lại từ đầu.
       match: s.match && s.match.phase !== 'results' ? { ...s.match, phase: 'loading' } : null,
-      members: s.members.map((m) => ({ ...m, conn: null, away: false, goneAt: now, ready: 0, readyBy: 0, quiet: false })),
+      members: s.members.map((m) => ({ ...m, conn: null, away: false, goneAt: now, ready: 0, readyBy: 0, quiet: false, done: tidy(m.done) })),
     }
     this.rooms.set(code, room)
     return room
@@ -155,25 +158,52 @@ export class Hub {
     const { room, me } = this.at(conn)
     if (this.host(room) !== me) refuse('not-host')
     if (room.match) refuse('busy')
+    if (!this.open(this.done(room), levelId)) refuse('locked')
     room.levelId = levelId
     this.push(room, true)
   }
 
-  start(conn: string, levelId?: LevelId) {
+  start(conn: string) {
     const { room, me } = this.at(conn)
     if (this.host(room) !== me) refuse('not-host')
     if (room.match && room.match.phase !== 'results') refuse('busy')
-    // Người đang vắng không bị tính vào đội; họ vẫn giữ ghế và chơi từ ván sau.
-    const team = room.members.filter((m) => m.goneAt === null)
+    const team = this.lineup(room, room.levelId)
     if (team.length < 2) refuse('too-few')
-    if (levelId) room.levelId = levelId
-    const { roles, slots } = assignRoles(team.map((m) => m.history), room.used, this.random)
+    this.begin(room, team, room.levelId)
+  }
+
+  /** Một người đồng ý sang màn kế. Chỉ chuyển khi cả đội vừa thắng đều đồng ý và đều có mặt. */
+  next(conn: string, n: number) {
+    const { room, me } = this.at(conn), { match } = room
+    if (match?.phase !== 'results' || match.n !== n || !match.roles[me.id] || !nextLevel[match.levelId]) return
+    room.agree.add(me.id)
+    if (!this.advanceTeam(room)) this.push(room)
+  }
+  private advanceTeam(room: Room): boolean {
+    const { match } = room, to = match?.phase === 'results' ? nextLevel[match.levelId] : undefined
+    if (!to || !this.team(room).length || !this.team(room).every((m) => m.goneAt === null && room.agree.has(m.id))) return false
+    const team = this.lineup(room, to)
+    if (team.length < 2) return false
+    room.levelId = to
+    this.begin(room, team, to, team.map((m) => match!.roles[m.id]))
+    return true
+  }
+
+  // ---------- Tiến trình ----------
+  private open = (done: Done, id: LevelId) => this.openAll || isOpen(done, id)
+  /** Màn mà mọi người đang có mặt đều đã xong. */
+  private done(room: Room) { const here = room.members.filter((m) => m.goneAt === null); return shared((here.length ? here : room.members).map((m) => m.done)) }
+  /** Ai vào ván: người đang vắng thì giữ ghế và chơi từ ván sau; người mới vào mà chưa mở màn này thì chờ cả đội về phòng chờ. */
+  private lineup = (room: Room, id: LevelId) => room.members.filter((m) => m.goneAt === null && this.open(m.done, id))
+
+  private begin(room: Room, team: Member[], levelId: LevelId, keep?: (Role | undefined)[]) {
+    const { roles, slots } = assignRoles(team.map((m) => m.history), room.used, this.random, keep)
     team.forEach((m, i) => {
       const role = roles[i]!, h = m.history
       h.roles[role] = (h.roles[role] ?? 0) + 1; h.slots[slots.indexOf(role)]!++; h.last = role
       room.used[role] = (room.used[role] ?? 0) + 1
     })
-    room.match = { n: ++room.count, phase: 'loading', levelId: room.levelId, roles: Object.fromEntries(team.map((m, i) => [m.id, roles[i]!])), slots }
+    room.match = { n: ++room.count, phase: 'loading', levelId, roles: Object.fromEntries(team.map((m, i) => [m.id, roles[i]!])), slots }
     room.loadLeft = TIMES.load
     Object.assign(room, idle())
     this.push(room, true)
@@ -243,6 +273,8 @@ export class Hub {
       const { state } = sim
       if (state.phase === 'LEVEL_COMPLETE' && state.phaseTicks >= CHEER_TICKS && pack) {
         match.phase = 'results'; match.result = { time: state.time, resets: state.resets, gems: state.gems }
+        // Server tự thấy cả đội thắng thì mới ghi, và ghi cho mọi người trong đội cùng lúc.
+        for (const m of team) m.done = finish(m.done, match.levelId)
         room.running = false
         this.push(room, true)
         continue
@@ -256,7 +288,7 @@ export class Hub {
     const { room, me } = this.at(conn)
     if (this.host(room) !== me) refuse('not-host')
     if (!room.match) return
-    if (room.match.phase === 'results') room.match = null
+    if (room.match.phase === 'results') { room.levelId = nextLevel[room.match.levelId] ?? room.levelId; room.match = null; room.agree.clear() }
     else this.end(room, 'stopped', me.name)
     this.push(room, true)
   }
@@ -299,29 +331,33 @@ export class Hub {
         if (m.conn) { this.seats.delete(m.conn); this.send(m.conn, 'room:replaced') }
         room.members = room.members.filter((x) => x !== m); changed = true
       }
+      // Người đã đồng ý rồi vắng, nay quay lại; hoặc người vắng quá lâu đã mất ghế.
+      if (this.advanceTeam(room)) continue
       if (changed || this.host(room).id !== room.host) this.push(room, changed)
     }
   }
 
   view(room: Room, me: Member): RoomView {
-    const now = this.now(), gone = this.missing(room), waits = room.match?.phase === 'playing' && !room.running
+    const now = this.now(), done = this.done(room), gone = this.missing(room), waits = room.match?.phase === 'playing' && !room.running
     return {
       code: room.code, you: me.id, hostId: this.host(room).id, levelId: room.levelId, match: room.match,
-      players: room.members.map((m) => ({ id: m.id, name: m.name, present: m.goneAt === null })),
+      players: room.members.map((m) => ({ id: m.id, name: m.name, present: m.goneAt === null, done: m.done.length })), done, open: (Object.keys(levels) as LevelId[]).filter((id) => this.open(done, id)),
       pause: gone.length ? { waiting: gone.map((m) => m.name), left: Math.max(0, Math.min(...gone.map((m) => (m.goneAt === null ? m.readyBy : m.goneAt + TIMES.pause))) - now), mine: gone.includes(me) }
         : waits ? { waiting: [], left: Math.max(0, room.hold), mine: false } : null,
-      restart: room.members.filter((m) => room.votes.has(m.id)).map((m) => m.name),
+      restart: room.members.filter((m) => room.votes.has(m.id)).map((m) => m.name), agree: [...room.agree],
     }
   }
 
   /** Gửi trạng thái phòng cho mọi người. `save`: có thay đổi cần nhớ qua lần khởi động lại. */
   private push(room: Room, save = false) {
     room.host = this.host(room).id
+    // Đội đổi người ở phòng chờ: màn đang chọn mà có người chưa mở thì lùi về màn cả đội chơi được.
+    if (!room.match) { const done = this.done(room); if (!this.open(done, room.levelId)) room.levelId = current(done) }
     const { code, levelId, count, used, match } = room
-    const sealed = save ? seal({ v: 1, at: this.now(), code, levelId, count, used, match, members: room.members.map(({ id, key, name, history }) => ({ id, key, name, history })) } satisfies Save, this.secret) : ''
+    const sealed = save ? seal({ v: 1, at: this.now(), code, levelId, count, used, match, members: room.members.map(({ id, key, name, history, done }) => ({ id, key, name, history, done })) } satisfies Save, this.secret) : ''
     for (const m of room.members) if (m.conn) {
       this.send(m.conn, 'room:state', this.view(room, m))
-      if (save) this.send(m.conn, 'room:save', sealed)
+      if (save) { this.send(m.conn, 'room:save', sealed); this.send(m.conn, 'room:progress', { pass: sealPass(m.done, this.secret), done: m.done }) }
     }
   }
 }

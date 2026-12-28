@@ -10,7 +10,7 @@ const lib = async (file, name) => (await build({ configFile: false, logLevel: 's
 const server = await serve(), land = { width: 844, height: 390 }
 
 // 1. Từng hiệu ứng
-const lab = await person(server.port, 'đo', land, { inject: true }); await lab.open()
+const lab = await person(server.port, 'đo', land, { inject: true, all: true }); await lab.open()
 for (const [f, n] of [['sound.ts', 'S'], ['music.ts', 'M']]) await lab.page.addScriptTag({ content: await lib(f, n) })
 const fx = await lab.page.evaluate(async () => {
   const roles = ['fire', 'water', 'acid'], at = { x: 0, y: 0 }, out = {}
@@ -44,9 +44,9 @@ for (const id of ['temple', 'lab']) {
 const p = lab.page, st = () => p.evaluate(() => sound.status), until = (f) => p.waitForFunction(f, null, { timeout: 15000 }).then(() => true, () => false)
 check((await st()).state === 'none', 'Chưa chạm thì chưa có âm thanh')
 await p.click('#solo-btn'); check(await until(() => sound.status.state === 'running' && sound.status.song === 'temple' && !sound.status.calm), 'Chạm lần đầu: nhạc Đền bắt đầu')
-await p.click('#pause-btn'); check((await st()).calm, 'Mở menu: nhạc dịu lại')
-await p.selectOption('#options select', 'lab'); check(await until(() => sound.status.song === 'lab'), 'Sang Phòng thử: đổi nhạc')
-await p.selectOption('#options select', 'temple'); await p.click('#set-btn')
+await p.click('#pause-btn'); check((await st()).calm, 'Mở menu: nhạc dịu lại'); await p.click('#resume-btn')
+await lab.choose('lab'); check(await until(() => sound.status.song === 'lab'), 'Sang Phòng thử: đổi nhạc')
+await lab.choose('temple'); await p.click('#pause-btn'); await p.click('#set-btn')
 const pick = (label, v) => p.click(`#set-list .option:has-text("${label}") button:text-is("${v}")`)
 await pick('Nhạc nền', 'Tắt'); check(await until(() => sound.status.song === null) && (await st()).state === 'running', 'Tắt nhạc: nhạc dừng, hiệu ứng vẫn còn')
 await pick('Hiệu ứng', 'Tắt'); check(await until(() => sound.status.state === 'suspended'), 'Tắt cả hai: bộ âm thanh ngủ, không tốn pin')
