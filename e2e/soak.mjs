@@ -7,10 +7,10 @@ async function memory() {
   const round = async (n) => { for (let i = 0; i < n; i++) {
     await p.evaluate(() => { const s = scene.state; s.phase = 'PLAYING'; Object.assign(s.players[0], { x: 3, y: 60 }) }); await p.waitForFunction((k) => scene.state.resets >= k && scene.state.phase !== 'PLAYER_DIED', (await p.evaluate(() => scene.state.resets)) + 1).catch(() => {})
   } }
-  const maps = async (n) => { for (let i = 0; i < n; i++) { await p.click('#pause-btn'); await p.click(`#menu button:has-text("${i % 2 ? 'Đền' : 'Phòng thử'}")`); await p.click('#resume-btn') } }
+  const maps = async (n) => { for (let i = 0; i < n; i++) { await p.click('#pause-btn'); const all = await p.$$eval('#options select option', (o) => o.map((q) => q.value)); await p.selectOption('#options select', all[(i * 2 + 1) % all.length]); await p.click('#resume-btn') } }
   const rooms = async (n) => { for (let i = 0; i < n; i++) { await p.click('#create-btn'); await p.waitForFunction(() => online.room); await p.click('#leave-btn'); await p.waitForFunction(() => !online.room) } }
-  await rooms(2); await p.click('#solo-btn'); await maps(2); await round(3); const one = await look()
-  await maps(12); await round(15); await p.click('#pause-btn'); await p.click('#home-btn'); await rooms(8); await p.click('#solo-btn'); await p.waitForTimeout(500); const two = await look()
+  await rooms(2); await p.click('#solo-btn'); await maps(23); await round(3); const same = () => p.evaluate(() => scene.map.id), back = async () => { await p.click('#pause-btn'); await p.selectOption('#options select', 'temple'); await p.click('#resume-btn'); await p.waitForTimeout(500) }; await back(); const at = await same(), one = await look()
+  await maps(46); await round(15); await p.click('#pause-btn'); await p.click('#home-btn'); await rooms(8); await p.click('#solo-btn'); await back(); const two = await look(); check(at === await same(), 'Hai lần đo ở cùng một màn')
   check(two.mb - one.mb < 3 && two.nodes - one.nodes < 300 && two.jsEventListeners - one.jsEventListeners < 40 && two.objects <= one.objects + 10 && two.textures <= one.textures + 2,
     `Chơi lâu không phình bộ nhớ: ${one.mb.toFixed(1)} → ${two.mb.toFixed(1)} MB, phần tử trang ${one.nodes} → ${two.nodes}, bộ nghe ${one.jsEventListeners} → ${two.jsEventListeners}, vật thể ${one.objects} → ${two.objects}, ảnh ${one.textures} → ${two.textures}`)
   check(server.hub.rooms.size === 0, 'Rời phòng thì server xóa phòng'); a.wire.close()

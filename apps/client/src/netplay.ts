@@ -1,4 +1,4 @@
-import { BODY_W, cloneState, DT, moverPos, step, TICK_RATE, type GameEvent, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
+import { BODY_H, BODY_W, cloneState, DT, moverPos, step, TICK_RATE, type GameEvent, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
 import { checksum, maskOf, packInput, unpackInput, type Frames } from '@trio/protocol'
 
 /** Đồng đội được vẽ trễ chừng này nhịp (100 ms) để chuyển động luôn mượt. */
@@ -58,6 +58,7 @@ export class Netplay {
   private now: () => number
   /** Đang tạm dừng hoặc chưa nhận trạng thái đầu tiên. */
   halted = true
+  private stackNear: number[] = []
   /** Thống kê để kiểm thử và chẩn đoán. */
   stats = { resyncs: 0, rollbacks: 0, biggestFix: 0 }
 
@@ -200,6 +201,12 @@ export class Netplay {
         const here = moverPos(bar, prev.movers[id]!.at + (state.movers[id]!.at - prev.movers[id]!.at) * k)
         shown.x += here.x - then.x; shown.y += here.y - then.y
         break
+      }
+      // Đang cõng nhau thì cả chồng người theo cùng một lời đoán, để chân không trượt khỏi đầu bạn.
+      if (map.stack) {
+        const g = this.guess.players[i]!, me = this.guess.players[this.index]!, up = Math.abs(Math.abs(g.y - me.y) / BODY_H - Math.round(Math.abs(g.y - me.y) / BODY_H)) < 0.05 && Math.abs(g.y - me.y) > 1
+        const w = this.stackNear[i] = clamp((this.stackNear[i] ?? 0) + (up && g.grounded && me.grounded && Math.abs(g.x - me.x) < 1.25 ? dt : -dt) / 0.15, 0, 1), was = this.before.players[i]!
+        if (w) { const gx = was.x + (g.x - was.x) * k, gy = was.y + (g.y - was.y) * k; shown.x += (gx - shown.x) * w; shown.y += (gy - shown.y) * w }
       }
       state.players[i] = shown; prev.players[i] = shown
     })

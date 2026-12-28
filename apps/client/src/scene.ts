@@ -232,7 +232,7 @@ export class GameScene extends Phaser.Scene {
         if (near) this.avatars.get(near.role)!.act = 0.6
       }
       const bar = e.type === 'signal' ? this.map.barriers[e.id] : undefined
-      if (bar && e.on) {
+      if (bar && bar.kind !== 'beam' && e.on) {
         const color = this.machines.barrierColor(e.id)
         if (bar.kind === 'door') { this.spark(color, bar.x + 0.5, bar.y + bar.h, 8); this.burst.dust.emitParticleAt((bar.x + 0.5) * T, (bar.y + bar.h) * T, 8) }
         else for (let i = 0.5; i < bar.w; i++) this.spark(color, bar.x + i, bar.y + 0.1, 3)
@@ -243,7 +243,7 @@ export class GameScene extends Phaser.Scene {
     const x = e.x * T, y = e.y * T
     if (e.type === 'jump' || e.type === 'land') this.burst.dust.emitParticleAt(x, y, e.type === 'land' ? 9 : 5)
     if (e.type === 'gem') this.spark(COLOR[e.role], e.x, e.y, 16)
-    if (e.type === 'death') this.spark(COLOR[e.cause === 'fall' ? e.role : e.cause], e.x, e.y - 0.4, 28)
+    if (e.type === 'death') this.spark(e.cause === 'laser' ? 0xb35de0 : COLOR[e.cause === 'fall' ? e.role : e.cause], e.x, e.y - 0.4, 28)
   }
 
   private spark(color: number, x: number, y: number, n: number) {

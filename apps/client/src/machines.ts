@@ -1,8 +1,9 @@
 import type Phaser from 'phaser'
-import { moverPos, ROLES, sensorsOf, type GameState, type LevelMap, type Role } from '@trio/game-core'
+import { aboard, beamBox, evaluate, moverPos, ROLES, sensorsOf, type GameState, type LevelMap, type Role } from '@trio/game-core'
 import { COLOR, T } from './scene.ts'
 
-const PURPLE = 0x9a5be8, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
+/** Màu cho cửa và cầu không gắn với nguyên tố nào, tránh màu của ba nhân vật. */
+const PLAIN = [0x9a5be8, 0xff7ac0, 0x14b3a4, 0xb5793a, 0x5b62d6, 0xe0559b], LASER = 0xd63bff, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
 type Paint = (key: string, w: number, h: number, px: number, fn: (c: CanvasRenderingContext2D) => void) => void
 
 /** Hình các cơ chế, vẽ trắng xám để nhuộm màu theo đường dây. */
@@ -19,6 +20,7 @@ export function paintMachines(paint: Paint) {
   paint('m-bridge', 1, 0.4, 80, (c) => { box(c, 0.02, 0.04, 0.96, 0.3, 0.08, '#ffffff'); c.fillStyle = '#00000022'; c.fillRect(0.06, 0.2, 0.88, 0.11) })
   paint('m-deck', 3, 0.5, 80, (c) => { box(c, 0.04, 0.04, 2.92, 0.34, 0.12, '#f2b13c', '#6b3d15'); c.fillStyle = '#ffe08a'; c.fillRect(0.14, 0.08, 2.72, 0.08); c.fillStyle = '#6b3d15'; for (const x of [0.35, 1.5, 2.65]) { c.beginPath(); c.arc(x, 0.25, 0.055, 0, 7); c.fill() } })
   paint('m-badge', 1, 1.2, 80, (c) => { c.beginPath(); c.moveTo(0.35, 0.9); c.lineTo(0.5, 1.14); c.lineTo(0.65, 0.9); c.closePath(); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.46, 0, 7); c.fill() })
+  paint('m-lamp', 1, 1, 80, (c) => { box(c, 0.08, 0.08, 0.84, 0.84, 0.24, '#ffffff'); c.beginPath(); c.arc(0.5, 0.5, 0.22, 0, 7); c.fillStyle = '#23315c'; c.fill(); c.beginPath(); c.arc(0.5, 0.5, 0.13, 0, 7); c.fillStyle = '#ffffff'; c.fill() })
   paint('m-crate', 1, 1, 80, (c) => {
     box(c, 0.03, 0.03, 0.94, 0.94, 0.08, '#d99b4e', '#6b3d15'); c.strokeStyle = '#8a551f'; c.lineWidth = 0.13; c.beginPath(); c.moveTo(0.17, 0.83); c.lineTo(0.83, 0.17); c.stroke()
     c.strokeStyle = '#e8b063'; c.lineWidth = 0.13; c.strokeRect(0.12, 0.12, 0.76, 0.76); c.strokeStyle = '#6b3d15'; c.lineWidth = 0.03; c.strokeRect(0.19, 0.19, 0.62, 0.62)
@@ -42,12 +44,17 @@ export class Machines {
 
   constructor(private scene: Phaser.Scene) { this.back = scene.add.graphics(); this.wires = scene.add.graphics().setDepth(3) }
 
-  barrierColor = (id: string) => (id.startsWith('lift') ? YELLOW : COLOR[id.split('.')[1] as Role] ?? PURPLE)
+  private plain: string[] = []
+  private notes: { text: Phaser.GameObjects.Text; at(s: GameState): { x: number; y: number; text: string } }[] = []
+  barrierColor = (id: string) => (id.startsWith('lift') ? YELLOW : COLOR[id.split('.')[1] as Role] ?? PLAIN[Math.max(0, this.plain.indexOf(id)) % PLAIN.length]!)
   colorOf = (sensor: string) => { const l = this.targets.get(sensor), t = l?.find((id) => /^door|^gate/.test(id)) ?? l?.[0]; return t ? this.barrierColor(t) : UNUSED }
 
   setup(map: LevelMap) {
     for (const i of this.images) i.destroy()
-    this.images = []; this.crates = []
+    for (const n of this.notes) n.text.destroy()
+    this.images = []; this.crates = []; this.notes = []
+    this.plain = Object.entries(map.barriers).filter(([id, b]) => (b.kind === 'door' || b.kind === 'bridge') && !COLOR[id.split('.')[1] as Role]).map(([id]) => id)
+    const note = (size: number, at: (s: GameState) => { x: number; y: number; text: string }) => this.notes.push({ at, text: this.scene.add.text(0, 0, '', { fontFamily: "'Baloo 2 Variable', 'Segoe UI', system-ui, sans-serif", fontStyle: '800', fontSize: size, color: '#ffffff', stroke: '#23315c', strokeThickness: 6 }).setOrigin(0.5).setDepth(4) })
     for (const m of [this.plates, this.sticks, this.doors, this.decks, this.targets]) m.clear()
     const add = (x: number, y: number, key: string, w: number, h: number, ox = 0.5, oy = 1) => { const i = this.scene.add.image(x * T, y * T, key).setOrigin(ox, oy).setDisplaySize(w * T, h * T); this.images.push(i); return i }
 
@@ -59,6 +66,12 @@ export class Machines {
     for (const [id, b] of Object.entries(map.barriers)) {
       const color = this.barrierColor(id)
       if (b.kind === 'mover') { this.decks.set(id, add(b.x, b.y, 'm-deck', b.w, 0.5, 0, 0).setDepth(1)); continue }
+      if (b.kind === 'beam') {
+        // Đầu phát tia, và tia đổi màu theo nguyên tố.
+        const back = b.dir === 'left', x = b.dir === 'down' ? b.x + b.w / 2 : back ? b.x + b.w : b.x, y = b.dir === 'down' ? b.y : b.y + b.h / 2
+        add(x, y, 'm-lamp', 0.9, 0.9, 0.5, 0.5).setTint(b.element ? COLOR[b.element] : LASER).setDepth(2)
+        continue
+      }
       const cells = b.kind === 'door' ? b.h : b.w
       this.doors.set(id, Array.from({ length: cells }, (_, n) => b.kind === 'door' ? add(b.x + 0.5, b.y, 'm-door', 1, 1, 0.5, 0).setTint(color).setDepth(1).setData('n', n) : add(b.x + n, b.y - 0.04, 'm-bridge', 1, 0.4, 0, 0).setTint(color).setDepth(2)))
     }
@@ -69,6 +82,13 @@ export class Machines {
       // Nút chỉ nhận một nhân vật thì có biểu tượng nguyên tố phía trên.
       const by = need[id] as Role | undefined
       if (by && ROLES.includes(by)) { add(q.x, q.y - 1.6, 'm-badge', 0.95, 1.14).setDepth(1); add(q.x, q.y - 2.27, `gem-${by}`, 0.62, 0.62, 0.5, 0.5).setDepth(1) }
+    }
+    for (const q of Object.values(map.sensors)) if (q.mark) note(26, () => ({ x: q.x, y: q.y - 0.5, text: q.mark! }))
+    map.crates.forEach((c, n) => { if (c.heavy) note(24, (s) => ({ x: s.crates[n]!.x, y: s.crates[n]!.y - 0.5, text: `x${c.heavy}` })) })
+    // Thang máy cần đủ người thì hiện đang có mấy người.
+    for (const s of map.signals) {
+      const min = /"aboard":"([^"]+)","min":(\d)/.exec(JSON.stringify(s.when)), b = min && map.barriers[min[1]!]
+      if (min && b?.kind === 'mover' && s.id === min[1]) note(24, (st) => { const p = moverPos(b, st.movers[min[1]!]!.at); return { x: p.x + b.w / 2, y: p.y + 0.75, text: `${Math.min(aboard(map, st, min[1]!), Number(min[2]))}/${min[2]}` } })
     }
     this.crates = map.crates.map((c) => add(c.x, c.y, 'm-crate', 1, 1).setDepth(1))
 
@@ -96,20 +116,44 @@ export class Machines {
     for (const [id, i] of this.sticks) i.setRotation(s.levers[id] ? 0.6 : -0.6)
     this.crates.forEach((i, n) => { const c = s.crates[n]!, d = q.crates[n]!; i.setVisible(!c.lost).setPosition(mix(d.x, c.x) * T, mix(d.y, c.y) * T) })
 
+    for (const n of this.notes) { const { x, y, text } = n.at(s); n.text.setPosition(x * T, y * T); if (n.text.text !== text) n.text.setText(text) }
+
     // Dây năng lượng từ nút đang giữ hay cần đã gạt tới thứ nó điều khiển.
     const g = this.wires.clear()
+    this.drawBeams(map, s, g, now)
     if (s.phase !== 'PLAYING') return
     for (const [id, list] of this.targets) {
       if (!(s.held[id]?.length || s.levers[id])) continue
       const from = map.sensors[id]!, faint = from.kind === 'lever'
       for (const t of list) {
         const b = map.barriers[t]
-        if (!b) continue
+        if (!b || b.kind === 'beam') continue
         const p = b.kind === 'mover' ? moverPos(b, s.movers[t]!.at) : b, tx = p.x + b.w / 2, ty = b.kind === 'door' ? b.y + 0.4 : p.y + 0.15
         const fx = from.x, fy = from.y - 0.05, len = Math.hypot(tx - fx, ty - fy)
         g.lineStyle(4, this.barrierColor(t), faint ? 0.35 : 0.85)
         for (let d = (now * 2.4) % 0.7 - 0.7; d < len; d += 0.7) { const a = Math.max(0, d) / len, e = Math.min(len, d + 0.35) / len; if (e > a) g.lineBetween((fx + (tx - fx) * a) * T, (fy + (ty - fy) * a) * T, (fx + (tx - fx) * e) * T, (fy + (ty - fy) * e) * T) }
       }
+    }
+  }
+
+  private drawBeams(map: LevelMap, s: GameState, g: Phaser.GameObjects.Graphics, now: number) {
+    for (const [id, b] of Object.entries(map.barriers)) {
+      if (b.kind !== 'beam') continue
+      const color = b.element ? COLOR[b.element] : LASER, z = beamBox(map, s, id)
+      if (z) {
+        const down = b.dir === 'down', cx = (z.x + z.w / 2) * T, cy = (z.y + z.h / 2) * T, wide = (down ? z.w : z.h) * T, beat = 1 + Math.sin(now * 18) * 0.12
+        const strip = (k: number, tint: number, alpha: number) => { const t = wide * k * beat; g.fillStyle(tint, alpha); if (down) g.fillRect(cx - t / 2, z.y * T, t, z.h * T); else g.fillRect(z.x * T, cy - t / 2, z.w * T, t) }
+        strip(2, color, 0.22); strip(1.1, color, 0.85); strip(0.4, 0xffffff, 0.95)
+        const ex = down ? cx : (b.dir === 'right' ? z.x + z.w : z.x) * T, ey = down ? (z.y + z.h) * T : cy
+        g.fillStyle(color, 0.5).fillCircle(ex, ey, T * 0.3 * beat).fillStyle(0xffffff, 0.9).fillCircle(ex, ey, T * 0.14 * beat)
+        continue
+      }
+      // Tia đang tắt: vệt mờ cho biết đường đi; sắp bật lại thì nhấp nháy báo trước.
+      const rule = map.signals.find((r) => r.id === id), text = JSON.stringify(rule?.when ?? null)
+      if (text === '{"all":[]}') continue
+      const soon = rule && !evaluate(rule.when, map, { ...s, time: s.time + 24 }), x = (b.x + b.w / 2) * T, y = (b.y + b.h / 2) * T
+      g.lineStyle(soon ? 5 : 3, color, soon ? 0.45 + Math.sin(now * 40) * 0.35 : 0.22)
+      if (b.dir === 'down') g.lineBetween(x, b.y * T, x, (b.y + b.h) * T); else g.lineBetween(b.x * T, y, (b.x + b.w) * T, y)
     }
   }
 }

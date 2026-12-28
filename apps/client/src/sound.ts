@@ -70,6 +70,7 @@ export class Synth {
       case 'death': // mỗi kiểu gặp nạn một tiếng: xèo lửa, bong bóng nước, sủi axít
         if (e.cause === 'fire') this.hiss(3200, 900, 0.5, 0.4)
         if (e.cause === 'water') [380, 520, 340, 460].forEach((f, i) => this.tone(f, f * 1.8, 0.1, 'sine', 0.2, i * 0.09))
+        if (e.cause === 'laser') { this.hiss(5200, 2400, 0.25, 0.3); this.tone(1400, 180, 0.35, 'sawtooth', 0.12) }
         if (e.cause === 'acid') for (let i = 0; i < 6; i++) this.hiss(2000 + i * 350, 1200, 0.07, 0.3, i * 0.07, 4)
         break
       case 'phase':

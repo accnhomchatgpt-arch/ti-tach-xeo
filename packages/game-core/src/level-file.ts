@@ -5,6 +5,8 @@ export interface CoopConfig {
   slots: string[]
   signals: Signal[]
   escape?: { when: Expr; seconds: number }
+  /** Chữ hiện trên nút trong chế độ này. */
+  marks?: Record<string, string>
 }
 /** Tệp level: một bản đồ chung, hai bộ luật. Bộ luật không được chứa địa hình hay vị trí. */
 export interface LevelFile {
@@ -26,5 +28,6 @@ export function compileLevel(file: LevelFile, team: readonly Role[]): LevelMap {
   const bind: Record<string, string> = { z: ROLES.find((r) => !team.includes(r)) ?? '' }
   config.slots.forEach((s, i) => { bind[s] = team[i]! })
   const { signals, escape } = JSON.parse(JSON.stringify({ signals: config.signals, escape: config.escape }).replace(/\$([a-z])/g, (all, s: string) => bind[s] || all)) as Pick<CoopConfig, 'signals' | 'escape'>
+  if (config.marks) base.sensors = Object.fromEntries(Object.entries(base.sensors).map(([id, s]) => [id, config.marks![id] ? { ...s, mark: config.marks![id] } : s]))
   return escape ? { ...base, signals, escape } : { ...base, signals }
 }

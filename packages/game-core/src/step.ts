@@ -1,5 +1,5 @@
 import * as C from './constants.ts'
-import { cell, HAZARD, moveCrate, STATIC, stepPuzzle, type World } from './puzzle.ts'
+import { beamBox, cell, HAZARD, moveCrate, STATIC, stepPuzzle, type World } from './puzzle.ts'
 import { NO_INPUT, type GameEvent, type GameState, type Input, type LevelMap, type PlayerState, type Role } from './types.ts'
 
 export type Inputs = Partial<Record<Role, Readonly<Input>>>
@@ -36,7 +36,7 @@ function isHatch(w: World, i: number, j: number): boolean {
 }
 
 /** Mặt sàn gần nhất trong khoảng [y0, y1] dưới chân. */
-function floorBetween(w: World, role: Role, x: number, y0: number, y1: number, hatches: boolean): number | null {
+function floorBetween(w: World, role: Role, x: number, y0: number, y1: number, hatches: boolean, self?: PlayerState): number | null {
   let best: number | null = null
   for (let j = Math.floor(y0 - C.POOL_SINK - EPS); j <= Math.floor(y1 + EPS); j++)
     for (let i = Math.floor(x - HALF + EPS); i <= Math.floor(x + HALF - EPS); i++) {
@@ -48,7 +48,23 @@ function floorBetween(w: World, role: Role, x: number, y0: number, y1: number, h
   // Nền di chuyển chỉ đỡ từ trên xuống. Nền đang đi lên có thể đã vượt qua bàn chân một chút nên cộng thêm biên.
   for (const m of w.movers)
     if (x + HALF > m.x + EPS && x - HALF < m.x + m.w - EPS && m.y >= y0 - EPS - Math.max(0, -m.dy) && m.y <= y1 + EPS && (best === null || m.y < best) && overlapTop(w, role, x, m.y) === null) best = m.y
+  // Đầu đồng đội cũng chỉ đỡ từ trên xuống.
+  if (w.stack && self) for (const q of w.players) {
+    const top = q.y - C.BODY_H
+    if (q !== self && !q.dead && Math.abs(q.x - x) < HEAD && top >= y0 - EPS && top <= y1 + EPS && (best === null || top < best) && overlapTop(w, role, x, top) === null) best = top
+  }
   return best
+}
+
+/** Đứng được trên đầu khi hai người lệch nhau ít hơn mức này. */
+const HEAD = 0.6
+const ridersOf = (w: World, p: PlayerState) => (w.stack ? w.players.filter((q) => q !== p && !q.dead && q.grounded && Math.abs(q.y - (p.y - C.BODY_H)) < EPS && Math.abs(q.x - p.x) < HEAD) : [])
+/** Dịch một người cùng mọi người đang đứng trên đầu họ. */
+function shift(w: World, p: PlayerState, dx: number, dy: number): void {
+  const riders = ridersOf(w, p), { x, y } = p
+  if (dx) moveX(w, p, dx)
+  if (dy && overlapTop(w, p.role, p.x, p.y + dy) === null) p.y += dy
+  for (const q of riders) shift(w, q, p.x - x, p.y - y)
 }
 
 /** Đáy hồ là đá: nhảy từ tầng dưới lên thì cộc đầu chứ không chui vào hồ. */
@@ -127,7 +143,7 @@ function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: Ga
         if (top !== null) { p.y = top; p.grounded = true }
       }
     } else {
-      const floor = floorBetween(w, p.role, p.x, p.y, ny, !input.down)
+      const floor = floorBetween(w, p.role, p.x, p.y, ny, !input.down, p)
       if (floor !== null) { p.y = floor; p.vy = 0; p.grounded = true; p.climbing = false }
       else {
         p.y = ny
@@ -142,7 +158,7 @@ function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: Ga
   p.vx = p.vx < target ? Math.min(target, p.vx + accel) : Math.max(target, p.vx - accel)
 
   p.coyote = p.grounded ? C.COYOTE_TICKS : Math.max(0, p.coyote - 1)
-  if (p.jumpBuffer && p.coyote) {
+  if (p.jumpBuffer && p.coyote && !ridersOf(w, p).length) {
     p.vy = -C.JUMP_SPEED
     p.grounded = false; p.rising = true; p.coyote = 0; p.jumpBuffer = 0
     events.push({ type: 'jump', role: p.role, x: p.x, y: p.y })
@@ -152,7 +168,7 @@ function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: Ga
   moveX(w, p, p.vx * C.DT)
 
   if (p.grounded) {
-    const floor = floorBetween(w, p.role, p.x, p.y, p.y + C.STEP_UP, true)
+    const floor = floorBetween(w, p.role, p.x, p.y, p.y + C.STEP_UP, true, p)
     if (floor !== null) { p.y = floor; p.vy = 0; return }
     p.grounded = false
   }
@@ -169,7 +185,7 @@ function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: Ga
     }
   } else {
     p.rising = false
-    const floor = floorBetween(w, p.role, p.x, p.y, ny, true)
+    const floor = floorBetween(w, p.role, p.x, p.y, ny, true, p)
     if (floor !== null) {
       p.y = floor; p.grounded = true
       if (p.vy > 6) events.push({ type: 'land', role: p.role, x: p.x, y: p.y })
@@ -189,13 +205,14 @@ export function simulate(map: LevelMap, state: GameState, inputs: Inputs, events
     const top = overlapTop(w, p.role, p.x, p.y)
     if (top !== null && p.y - top <= C.STEP_UP + EPS && overlapTop(w, p.role, p.x, top) === null) { p.y = top; p.grounded = true; p.vy = 0 }
   }, (w, p, dx, dy) => {
-    if (dx) moveX(w, p, dx)
-    if (dy && overlapTop(w, p.role, p.x, p.y + dy) === null) p.y += dy
+    shift(w, p, dx, dy)
   })
   if (state.escape === 0 && !guess) { state.failed = 'timeout'; events.push({ type: 'timeout' }); return true }
   for (const p of state.players) {
     if (p.dead) continue
+    const riders = ridersOf(w, p), { x, y } = p
     stepPlayer(w, p, inputs[p.role] ?? NO_INPUT, events)
+    for (const q of riders) shift(w, q, p.x - x, p.y - y)
 
     const cause = p.y - C.BODY_H > map.tiles.length ? 'fall' : touchedHazard(w, p)
     if (cause) {
@@ -215,6 +232,16 @@ export function simulate(map: LevelMap, state: GameState, inputs: Inputs, events
       }
     })
     p.atExit = p.grounded && map.exits.some((e) => e.role === p.role && near(e, 0.5) && Math.abs(p.y - e.y) < 0.1)
+  }
+  // Tia chỉ do server xét: máy khách đoán vị trí người chắn chưa chắc đúng.
+  if (!guess) for (const [id, b] of Object.entries(map.barriers)) {
+    if (b.kind !== 'beam') continue
+    const z = beamBox(map, state, id)
+    if (z && z.w > 0 && z.h > 0) for (const p of state.players) {
+      if (p.dead || p.role === b.element || p.x + HALF - 0.1 <= z.x || p.x - HALF + 0.1 >= z.x + z.w || p.y <= z.y || p.y - C.BODY_H >= z.y + z.h) continue
+      p.dead = died = true; p.atExit = false
+      events.push({ type: 'death', role: p.role, x: p.x, y: p.y, cause: b.element ?? 'laser' })
+    }
   }
   return died
 }

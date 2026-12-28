@@ -89,6 +89,11 @@ export function drawTerrain(c: Ctx, map: LevelMap) {
       c.fillStyle = '#69cc4c'; for (let d = 0.15; d < len; d += 0.2) { c.beginPath(); c.ellipse(vx + 0.1 * (Math.round(d * 5) % 2 ? 1 : -1), y + 1 + d, 0.1, 0.055, 0.5, 0, 7); c.fill() }
     }
   })
+  // Vực: tối dần xuống đáy, để biết là rơi xuống thì không lên được.
+  for (let x = 0; x < W; x++) if (at(x, H - 1) === '.') {
+    const g = c.createLinearGradient(0, H - 3, 0, H); g.addColorStop(0, '#23315c00'); g.addColorStop(0.55, '#23315c99'); g.addColorStop(1, '#141c3af0')
+    c.fillStyle = g; c.fillRect(x - 0.01, H - 3, 1.02, 3)
+  }
   // Lòng hồ
   each((x, y, t) => {
     const col = ({ F: ['#ffb02e', '#d92b12'], W: ['#5cc9ff', '#1463c8'], A: ['#c8f23c', '#3f9010'] } as Record<string, [string, string]>)[t]

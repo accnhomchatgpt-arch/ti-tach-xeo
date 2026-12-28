@@ -61,8 +61,8 @@ if (two) {
   const [a, b] = two.team, was = await a.role()
   await a.shot('n-results')
   check(await b.page.isHidden('#win-btn') && (await b.page.textContent('#win-wait')).includes('Người chơi'), 'Màn kết quả: chỉ chủ phòng chọn được ván tiếp theo')
-  await a.page.click('#win-next'); await everyone(two.team, () => online.room.match?.n === 2 && online.room.match.levelId === 'lab' && scene.map.id === 'lab' && online.link && !online.link.halted && document.querySelector('#match').hidden)
-  check((await a.role()) !== was && (await b.page.isHidden('#win')), 'Bấm Màn tiếp theo ở màn kết quả: cả đội sang Phòng thử, đã đổi vai')
+  await a.page.click('#win-next'); await everyone(two.team, () => online.room.match?.n === 2 && online.room.match.levelId === 'relay' && scene.map.id === 'relay' && online.link && !online.link.halted && document.querySelector('#match').hidden)
+  check((await a.role()) !== was && (await b.page.isHidden('#win')), 'Bấm Màn tiếp theo ở màn kết quả: cả đội sang màn kế, đã đổi vai')
 
 }
 

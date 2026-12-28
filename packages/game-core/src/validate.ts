@@ -28,6 +28,9 @@ export function validateMap(map: LevelMap): string[] {
     if ('all' in e) return e.all.forEach((x) => walk(x, where))
     if ('any' in e) return e.any.forEach((x) => walk(x, where))
     if ('held' in e && (!known('plate')(e.held) || (e.by && !ROLES.includes(e.by as never)))) errors.push(`${where}: không có nút "${e.held}" hoặc nhân vật "${e.by}"`)
+    if ('not' in e) return walk(e.not, where)
+    if ('aboard' in e && map.barriers[e.aboard]?.kind !== 'mover') errors.push(`${where}: không có nền di chuyển "${e.aboard}"`)
+    if ('clock' in e && !(e.on > 0 && e.on < e.clock)) errors.push(`${where}: nhịp cần 0 < on < clock`)
     if ('lever' in e && !known('lever')(e.lever)) errors.push(`${where}: không có cần "${e.lever}"`)
     if ('signal' in e && !seen.has(e.signal)) errors.push(`${where}: tín hiệu "${e.signal}" phải khai báo trước`)
     if ('collected' in e && e.collected !== 'all' && !ROLES.includes(e.collected as never)) errors.push(`${where}: vật phẩm của "${e.collected}"?`)
@@ -41,7 +44,7 @@ export function validateMap(map: LevelMap): string[] {
   return errors
 }
 
-const PUZZLE_KEYS = new Set(['slots', 'signals', 'escape'])
+const PUZZLE_KEYS = new Set(['slots', 'signals', 'escape', 'marks'])
 /** Kiểm tra cả tệp: bản đồ, và hai bộ luật với mọi cách phân vai. */
 export function validateLevel(file: LevelFile): string[] {
   const errors: string[] = []

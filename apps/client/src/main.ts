@@ -13,7 +13,9 @@ import { drawVista, levelThumb, TrioStage } from './vista.ts'
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const NAME: Record<Role, string> = { fire: 'Tách', water: 'Tí', acid: 'Xèo' }
-const LEVEL_NAME: Record<LevelId, string> = { temple: 'Đền', lab: 'Phòng thử', training: 'Sân tập' }
+const SHORT: Partial<Record<LevelId, string>> = { temple: 'Đền', lab: 'Phòng thử', training: 'Sân tập' }, ORDER = Object.keys(levels) as LevelId[]
+/** Sân tập không đánh số; các màn còn lại từ 1. */
+const LEVEL_NAME = Object.fromEntries(ORDER.map((id, i) => [id, `${i ? `${i}. ` : ''}${SHORT[id] ?? levels[id].name}`])) as Record<LevelId, string>
 let levelId: LevelId = 'temple'
 const settings = loadSettings(), keys = loadKeys()
 const sound = new Sound()
@@ -76,9 +78,10 @@ for (const role of ROLES) {
 }
 /** Tiếng của đồng đội nhỏ hơn. Một mình trên máy tính thì điều khiển cả ba nên nghe đều nhau. */
 const mineToHear = (role: Role) => (view === 'solo' && !touch) || role === controls.active
-const tune = (s?: GameState) => { const play = view === 'solo' || view === 'match'; sound.music(play && levelId === 'lab' ? 'lab' : 'temple', (play && scene.paused) || s?.phase === 'LEVEL_COMPLETE', play && s?.phase === 'PLAYING' && s.escape > 0) }
+const tune = (s?: GameState) => { const play = view === 'solo' || view === 'match'; sound.music(play && (levelId === 'lab' || (levelId !== 'temple' && ORDER.indexOf(levelId) % 2 === 0)) ? 'lab' : 'temple', (play && scene.paused) || s?.phase === 'LEVEL_COMPLETE', play && s?.phase === 'PLAYING' && s.escape > 0) }
 function select(role: Role) { if (controls.active !== role) { controls.clear(); controls.active = role } scene.focus = role }
 
+const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' ? undefined : k }
 let loaded = () => {}
 type Screen = 'solo' | 'home' | 'lobby' | 'match'
 /** Bản đóng gói một tệp không có máy chủ nên vào thẳng chế độ chơi thử. */
@@ -93,7 +96,7 @@ const scene: GameScene = new GameScene(levels[levelId], {
     $('notice').hidden = s.phase !== 'PLAYER_DIED'
     if (s.phase === 'PLAYER_DIED') set($('notice'), s.failed === 'timeout' ? 'Hết giờ! Cả đội thử lại nhé!' : 'Một đồng đội đã gặp nạn! Cả đội thử lại nhé!')
     // Đồng hồ đếm ngược chung: thoát hiểm, hoặc nút có thời gian khi việc cần làm chưa xong.
-    const rush = scene.map.signals.find((r) => r.mode === 'timer' && s.signals[r.id]!.on && !scene.map.signals.some((q) => JSON.stringify(q.when).includes(`"signal":"${r.id}"`) && s.signals[q.id]!.on))
+    const rush = scene.map.signals.find((r) => r.mode === 'timer' && !scene.map.barriers[r.id] && s.signals[r.id]!.on && !scene.map.signals.some((q) => JSON.stringify(q.when).includes(`"signal":"${r.id}"`) && s.signals[q.id]!.on))
     const left = s.phase !== 'PLAYING' ? 0 : s.escape > 0 ? s.escape : rush ? s.signals[rush.id]!.t : 0
     $('timer').hidden = !left
     if (left) set($('timer'), `${s.escape > 0 ? 'Thoát ra trong' : 'Còn'} ${Math.ceil(left / TICK_RATE)} giây`)
@@ -107,7 +110,7 @@ const scene: GameScene = new GameScene(levels[levelId], {
     const me = s.players.find((p) => p.role === controls.active)
     downBtn.hidden = !(me && s.phase === 'PLAYING' && canDescend(scene.map, me))
   },
-  onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? scene.map.barriers[e.id]?.kind : e.type === 'sensor' ? scene.map.sensors[e.id]?.kind : undefined),
+  onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? machineOf(e.id) : e.type === 'sensor' ? scene.map.sensors[e.id]?.kind : undefined),
   onCue: (cue, role) => sound.cue(cue, role && !mineToHear(role) ? 0.4 : 1),
   onReady: () => { document.getElementById('loading')?.remove(); loaded(); loaded = () => {} },
   onWin: (s) => {
@@ -222,10 +225,18 @@ function row(label: string, choices: { text: string; on: boolean; pick(): void }
   for (const c of choices) { const b = document.createElement('button'); b.textContent = c.text; b.setAttribute('aria-pressed', String(c.on)); b.onclick = c.pick; box.append(b) }
   return el
 }
+/** Danh sách màn khi chơi thử một mình. */
+function levelBox() {
+  const el = document.createElement('label'), box = document.createElement('select')
+  el.className = 'option'; el.append('Màn', box)
+  for (const id of ORDER) box.append(new Option(LEVEL_NAME[id], id, false, id === levelId))
+  box.onchange = () => pickLevel(box.value as LevelId)
+  return el
+}
 function refreshMenu() {
   const match = view === 'match'
   for (const id of ['restart-btn', 'home-btn', 'gallery-btn']) $(id).hidden = match || (id === 'home-btn' && OFFLINE)
-  const list = match ? [] : [row('Màn', (Object.keys(levels) as LevelId[]).map((id) => ({ text: LEVEL_NAME[id], on: id === levelId, pick: () => pickLevel(id) }))),
+  const list = match ? [] : [levelBox(),
     row('Nhân vật', ROLES.map((r) => ({ text: NAME[r], on: scene.roles.includes(r), pick: () => toggleRole(r) })))]
   const prefs: HTMLElement[] = []
   for (const [key, o] of Object.entries(OPTIONS) as [keyof Settings, { label: string; touch?: boolean; values: Record<string, string> }][])

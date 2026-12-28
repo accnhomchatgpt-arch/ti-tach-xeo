@@ -180,12 +180,13 @@ export function startOnline(app: App) {
       li.append(name, note)
       return li
     }))
-    $('level-row').replaceChildren(...(Object.keys(levels) as LevelId[]).map((id) => {
+    const strip = $('level-row'), look = `${room.levelId} ${host} ${!!room.match}`
+    if (strip.dataset.look !== look) { strip.dataset.look = look; const was = strip.scrollLeft; strip.replaceChildren(...(Object.keys(levels) as LevelId[]).map((id) => {
       const b = document.createElement('button')
       b.append(app.thumb(id), app.levelName[id]); b.setAttribute('aria-pressed', String(id === room!.levelId)); b.disabled = !host || !!room!.match
       b.onclick = async () => { const r = await call('room:level', { levelId: id }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? '') }
       return b
-    }))
+    })); strip.scrollLeft = was; strip.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
     const start = $<HTMLButtonElement>('start-btn')
     start.hidden = !host; start.disabled = here < 2 || !!room.match; start.textContent = here < 2 ? 'Cần thêm 1 người' : `Bắt đầu với ${here} người`
     $('wait-text').hidden = host; $('wait-text').textContent = room.match ? 'Phòng đang chơi dở. Bạn sẽ vào từ ván sau.' : `Chờ ${room.players.find((p) => p.id === room!.hostId)?.name} bắt đầu…`

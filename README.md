@@ -1,7 +1,9 @@
 # Tí Tách Xèo
 
 Game giải đố phối hợp online cho 2–3 người, ưu tiên điện thoại. Ba nhân vật: Tách (lửa), Tí (nước), Xèo (axít).
-Đã xong **Giai đoạn 9**: kiểm thử tổng thể trên máy phát triển. Mới thử bằng nhiều trình duyệt trên một máy, **chưa** thử trên điện thoại thật và chưa thử qua Internet. Xem [báo cáo kiểm thử](docs/04-bao-cao-kiem-thu.md).
+Chơi tại **https://ti-tach-xeo.onrender.com** (gói miễn phí: nếu lâu không ai vào, lần mở đầu chờ khoảng một phút).
+
+Có Sân tập, 21 màn phối hợp và một phòng thử. Đã thử bằng nhiều trình duyệt trên một máy và qua Internet, **chưa** thử trên điện thoại thật. Xem [báo cáo kiểm thử](docs/04-bao-cao-kiem-thu.md).
 
 ## Chạy thử
 
@@ -13,6 +15,7 @@ Cần Node.js 22 trở lên.
 | `npm run dev` | Mở game để phát triển |
 | `npm test` | Kiểm thử vật lý, luật chơi và level |
 | `npm run build` | Kiểm tra kiểu dữ liệu và đóng gói |
+| `npm run levels` | Giải các màn mới bằng nút bấm; `-- --solo` và `-- --mess` để thử kỹ hơn |
 | `npm run e2e` | Tự giải các màn, thử reset, cảm ứng, phòng chơi và ván 2–3 người, đo âm thanh, chơi lâu, máy yếu trong trình duyệt (cần Playwright cài toàn cục) |
 
 Thử trên điện thoại cùng Wi-Fi: chạy `npm run dev:phone` rồi mở địa chỉ `Network` hiện ra bằng Chrome hoặc Safari.
@@ -33,6 +36,7 @@ Nhạc và âm thanh do game tự tổng hợp từ bản nhạc trong `apps/cli
 - [Thiết kế kỹ thuật](docs/01-thiet-ke-ky-thuat.md)
 - [Mạng, phòng và hosting miễn phí](docs/02-mang-va-phong.md)
 - [Level mẫu](docs/03-level-mau.md)
+- [Hai mươi màn phối hợp và cách vẽ thêm màn](docs/06-hai-muoi-man.md)
 - [Đưa game lên Internet](docs/05-dua-len-internet.md)
 - [Báo cáo kiểm thử và phiếu thử trên máy thật](docs/04-bao-cao-kiem-thu.md)
 

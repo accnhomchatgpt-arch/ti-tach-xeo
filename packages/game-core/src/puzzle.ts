@@ -16,13 +16,14 @@ export interface World {
   movers: { x: number; y: number; w: number; dy: number }[]
   crates: CrateState[]
   players: PlayerState[]
+  stack: boolean
   carry(p: PlayerState, dx: number, dy: number): void
 }
 const bare = new WeakMap<LevelMap, World>()
 /** Chỉ địa hình, không có cơ chế nào. */
 export function STATIC(map: LevelMap): World {
   let w = bare.get(map)
-  if (!w) bare.set(map, (w = { map, over: new Map(), movers: [], crates: [], players: [], carry: () => {} }))
+  if (!w) bare.set(map, (w = { map, over: new Map(), movers: [], crates: [], players: [], stack: false, carry: () => {} }))
   return w
 }
 
@@ -38,7 +39,7 @@ export function createPuzzle(map: LevelMap): Pick<GameState, 'held' | 'levers' |
     held: pick(sensors.filter(([, s]) => s.kind === 'plate'), () => []),
     levers: pick(sensors.filter(([, s]) => s.kind === 'lever'), () => false),
     signals: Object.fromEntries(map.signals.map((s) => [s.id, { on: false, t: 0 }])),
-    barriers: pick(barriers.filter(([, b]) => b.kind !== 'mover'), () => 0),
+    barriers: pick(barriers.filter(([, b]) => b.kind === 'door' || b.kind === 'bridge'), () => 0),
     movers: pick(barriers.filter(([, b]) => b.kind === 'mover'), () => ({ at: 0, dir: 1 as const, wait: C.MOVER_WAIT })),
     crates: map.crates.map((c) => ({ x: c.x, y: c.y, vy: 0, lost: 0 })),
   }
@@ -49,6 +50,9 @@ export function evaluate(e: Expr, map: LevelMap, s: GameState): boolean {
   if ('any' in e) return e.any.some((x) => evaluate(x, map, s))
   if ('held' in e) { const by = s.held[e.held] ?? []; return e.by ? by.includes(e.by) : by.length > 0 }
   if ('lever' in e) return s.levers[e.lever] ?? false
+  if ('not' in e) return !evaluate(e.not, map, s)
+  if ('clock' in e) { const T = Math.round(e.clock * C.TICK_RATE), t = s.time - Math.round((e.from ?? 0) * C.TICK_RATE); return ((t % T) + T) % T < e.on * C.TICK_RATE }
+  if ('aboard' in e) return aboard(map, s, e.aboard) >= (e.min ?? 1)
   if ('signal' in e) return s.signals[e.signal]?.on ?? false
   return map.gems.every((g, i) => s.gems[i] || g.role === 'team' || !(e.collected === 'all' ? s.players.some((p) => p.role === g.role) : g.role === e.collected))
 }
@@ -57,6 +61,7 @@ export function evaluate(e: Expr, map: LevelMap, s: GameState): boolean {
 export function sensorsOf(e: Expr, map: LevelMap): { id: string; by?: string }[] {
   if ('all' in e) return e.all.flatMap((x) => sensorsOf(x, map))
   if ('any' in e) return e.any.flatMap((x) => sensorsOf(x, map))
+  if ('not' in e) return sensorsOf(e.not, map)
   if ('held' in e) return [{ id: e.held, by: e.by }]
   if ('lever' in e) return [{ id: e.lever }]
   if ('signal' in e) return map.signals.filter((s) => s.id === e.signal).flatMap((s) => sensorsOf(s.when, map))
@@ -65,6 +70,34 @@ export function sensorsOf(e: Expr, map: LevelMap): { id: string; by?: string }[]
 
 export function moverPos(b: Extract<Barrier, { kind: 'mover' }>, at: number): { x: number; y: number } {
   return at <= 0 ? { x: b.x, y: b.y } : at >= 1 ? { ...b.to } : { x: b.x + (b.to.x - b.x) * at, y: b.y + (b.to.y - b.y) * at }
+}
+
+const onDeck = (x: number, half: number, y: number, at: { x: number; y: number }, w: number) => Math.abs(y - at.y) < EPS && x + half > at.x + EPS && x - half < at.x + w - EPS
+/** Số người và hộp đang ở trên một nền di chuyển. */
+export function aboard(map: LevelMap, s: GameState, id: string): number {
+  const b = map.barriers[id]
+  if (b?.kind !== 'mover') return 0
+  const at = moverPos(b, s.movers[id]!.at)
+  return s.players.filter((p) => p.grounded && onDeck(p.x, HALF, p.y, at, b.w)).length + s.crates.filter((c) => !c.lost && onDeck(c.x, 0.5, c.y, at, b.w)).length
+}
+
+/** Chừa mép tia một chút cho công bằng với người chơi. */
+const BEAM_EDGE = 0.3
+/** Phần đang nguy hiểm của một tia, hoặc null khi tia tắt. */
+export function beamBox(map: LevelMap, s: GameState, id: string): { x: number; y: number; w: number; h: number } | null {
+  const b = map.barriers[id]
+  if (b?.kind !== 'beam' || s.signals[id]?.on) return null
+  const down = b.dir === 'down', back = b.dir === 'left', long = down ? b.h : b.w
+  let len = long
+  const x0 = b.x + (down ? BEAM_EDGE : 0), x1 = b.x + b.w - (down ? BEAM_EDGE : 0), y0 = b.y + (down ? 0 : BEAM_EDGE), y1 = b.y + b.h - (down ? 0 : BEAM_EDGE)
+  // Vật cản [từ, tới] theo trục của tia.
+  const stop = (lo: number, hi: number) => { const d = down ? lo - b.y : back ? b.x + b.w - hi : lo - b.x; if (d < len && (down ? hi - b.y : back ? b.x + b.w - lo : hi - b.x) > 0) len = Math.max(0, d) }
+  const box = (ax: number, ay: number, bx: number, by: number) => { if (bx > x0 && ax < x1 && by > y0 && ay < y1) stop(down ? ay : ax, down ? by : bx) }
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (tileAt(map, x, y) === '#') box(x, y, x + 1, y + 1)
+  for (const [k, d] of Object.entries(map.barriers)) if (d.kind === 'door' && s.barriers[k]! < 0.5) box(d.x, d.y, d.x + d.w, d.y + d.h)
+  for (const c of s.crates) if (!c.lost) box(c.x - 0.5, c.y - 1, c.x + 0.5, c.y)
+  for (const p of s.players) if (p.role === b.element && !p.dead) box(p.x - (down ? HALF : 0.1), p.y - C.BODY_H, p.x + (down ? HALF : 0.1), p.y)
+  return down ? { x: x0, y: b.y, w: x1 - x0, h: len } : { x: back ? b.x + b.w - len : b.x, y: y0, w: len, h: y1 - y0 }
 }
 
 const overlapsBox = (p: PlayerState, x0: number, y0: number, x1: number, y1: number) =>
@@ -104,18 +137,20 @@ function runSignals(map: LevelMap, s: GameState, events: GameEvent[]): void {
 function buildWorld(map: LevelMap, s: GameState, carry: World['carry']): World {
   const over = new Map<number, string>()
   for (const [id, b] of Object.entries(map.barriers)) {
-    if (b.kind === 'mover') continue
+    if (b.kind === 'mover' || b.kind === 'beam') continue
     const on = s.barriers[id]! >= 0.5
     if (b.kind === 'door' ? on : !on) continue
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) over.set(cellKey(x, y), '#')
   }
-  return { map, over, movers: [], crates: s.crates, players: s.players, carry }
+  return { map, over, movers: [], crates: s.crates, players: s.players, stack: !!map.stack, carry }
 }
 
 /** Đẩy hộp theo phương ngang; người đứng trên hộp đi theo. */
 export function moveCrate(w: World, c: CrateState, dx: number, pusher?: PlayerState): void {
-  const spot = w.map.crates[w.crates.indexOf(c)]
-  let nx = Math.min(spot?.max ?? Infinity, Math.max(spot?.min ?? -Infinity, c.x + dx))
+  const spot = w.map.crates[w.crates.indexOf(c)], dir = Math.sign(dx)
+  // Thùng nặng: đủ số người cùng áp vào một bên và đang giữ nút đi về phía thùng.
+  if (spot?.heavy && pusher && w.players.filter((p) => !p.dead && p.grounded && p.vx * dir > 0.5 && (c.x - p.x) * dir > 0 && Math.abs(c.x - p.x) < 0.5 + HALF + 0.12 && Math.abs(p.y - c.y) < 0.4).length < spot.heavy) return
+  let nx = Math.min(spot?.max ?? Infinity, Math.max(spot?.min ?? -Infinity, c.x + (pusher ? dx / (spot?.heavy ?? 1) : dx)))
   if ((nx - c.x) * dx <= 0) return
   const edge = Math.floor(dx > 0 ? nx + 0.5 - EPS : nx - 0.5 + EPS)
   for (let j = Math.floor(c.y - 1 + EPS); j <= Math.floor(c.y - EPS); j++) if (cell(w, edge, j) === '#') nx = dx > 0 ? edge - 0.5 : edge + 1.5
@@ -140,8 +175,9 @@ function dropCrates(w: World): void {
     c.vy = Math.min(C.MAX_FALL, c.vy + C.GRAVITY * C.DT)
     let ny = c.y + c.vy * C.DT
     for (let j = Math.ceil(c.y - EPS); j <= Math.floor(ny + EPS); j++)
-      for (let x = Math.floor(c.x - 0.5 + EPS); x <= Math.floor(c.x + 0.5 - EPS); x++) if (cell(w, x, j) === '#') ny = Math.min(ny, j)
+      for (let x = Math.floor(c.x - 0.5 + EPS); x <= Math.floor(c.x + 0.5 - EPS); x++) if (cell(w, x, j) === '#' || (cell(w, x, j) === 'H' && cell(w, x, j - 1) !== 'H')) ny = Math.min(ny, j)
     for (const o of w.crates) if (o !== c && !o.lost && Math.abs(o.x - c.x) < 1 - EPS && o.y - 1 >= c.y - EPS) ny = Math.min(ny, o.y - 1)
+    for (const m of w.movers) if (c.x + 0.5 > m.x + EPS && c.x - 0.5 < m.x + m.w - EPS && m.y >= c.y - EPS - Math.max(0, -m.dy)) ny = Math.min(ny, m.y)
     if (w.players.some((p) => overlapsBox(p, c.x - 0.5, c.y - 1, c.x + 0.5, ny) && p.y > c.y + EPS)) ny = c.y
     if (ny < c.y + c.vy * C.DT) c.vy = 0
     c.y = ny
@@ -155,14 +191,14 @@ export function stepPuzzle(
   unstick: (w: World, p: PlayerState) => void, carry: (w: World, p: PlayerState, dx: number, dy: number) => void,
 ): World {
   // Bản đồ không có cơ chế nào thì khỏi dựng gì cả.
-  if (!Object.keys(map.sensors).length && !Object.keys(map.barriers).length && !map.crates.length && !map.signals.length) return STATIC(map)
+  if (!Object.keys(map.sensors).length && !Object.keys(map.barriers).length && !map.crates.length && !map.signals.length && !map.stack) return STATIC(map)
   readSensors(map, s, events)
   runSignals(map, s, events)
 
   const list = Object.entries(map.barriers)
   let changed = false
   for (const [id, b] of list) {
-    if (b.kind === 'mover') continue
+    if (b.kind === 'mover' || b.kind === 'beam') continue
     const was = s.barriers[id]!, on = s.signals[id]?.on ?? false
     let now = Math.min(1, Math.max(0, was + (on ? 1 : -1) / C.DOOR_TICKS))
     // Cửa không nghiền: còn người hoặc hộp ở giữa thì chờ.
@@ -190,7 +226,15 @@ export function stepPuzzle(
       m.at = Math.min(1, Math.max(0, m.at + (up ? stepSize : -stepSize)))
     }
     const to = moverPos(b, m.at), dx = to.x - from.x, dy = to.y - from.y
-    if (dx || dy) for (const p of riders) w.carry(p, dx, dy)
+    if (dx || dy) {
+      for (const p of riders) w.carry(p, dx, dy)
+      // Hộp trên nền đi theo nền, trừ khi vướng.
+      for (const c of s.crates) if (!c.lost && onDeck(c.x, 0.5, c.y, from, b.w)) {
+        const on = s.players.filter((p) => p.grounded && Math.abs(p.y - (c.y - 1)) < EPS && Math.abs(p.x - c.x) < 0.5 + HALF)
+        if (dx) moveCrate(w, c, dx)
+        if (dy && !s.players.some((p) => !on.includes(p) && overlapsBox(p, c.x - 0.5, c.y - 1 + dy, c.x + 0.5, c.y + dy))) { c.y += dy; for (const p of on) w.carry(p, 0, dy) }
+      }
+    }
     w.movers.push({ ...to, w: b.w, dy })
   }
   dropCrates(w)

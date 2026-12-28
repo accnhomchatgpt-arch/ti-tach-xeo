@@ -70,7 +70,7 @@ footer { position: absolute; inset: auto 0 0; display: grid; grid-template-colum
 .got { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .got span { padding: 3px 14px; border-radius: 15px; color: #fff; font-weight: 700; } .got [data-role=team] { background: #7b3fd0; }
 .option { display: grid; grid-template-columns: 96px auto; align-items: center; gap: 10px; text-align: left; font-weight: 700; }
 .option div { display: flex; gap: 4px; }
-.option button { padding: 4px 13px; }
+.option button, .option select { padding: 4px 13px; } .option select { font: inherit; color: inherit; border: 0; border-radius: 16px; background: #e1eef2; min-height: 40px; min-width: 0; max-width: 100%; }
 .option button[aria-pressed=true] { background: var(--ink); color: #fff; }
 #gallery-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 104px)); gap: 4px 8px; }
 #gallery-grid figure { margin: 0; }
@@ -111,7 +111,7 @@ button:disabled { opacity: .55; cursor: default; }
 #match-team { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } #match-team li { padding: 4px 14px; border-radius: 16px; color: #fff; font-weight: 700; }
 #match p { max-width: 30em; } #net { z-index: 20; }
 #guide ul { margin: 0; padding-left: 1.2em; max-width: 32em; text-align: left; font-size: 17px; display: grid; gap: 6px; } #guide, #settings, #keys { z-index: 6; }
-#level-row button { display: grid; justify-items: center; gap: 2px; padding: 5px 5px 2px; border-radius: 14px; } #level-row canvas { display: block; width: min(108px, 13vw); border-radius: 9px; } .screen #level-row button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--sun); }
+#level-row { flex-wrap: nowrap; justify-content: flex-start; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px; scrollbar-width: thin; } #level-row button { flex: none;  display: grid; justify-items: center; gap: 2px; padding: 5px 5px 2px; border-radius: 14px; } #level-row canvas { display: block; width: min(108px, 13vw); border-radius: 9px; } .screen #level-row button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--sun); }
 #toast { position: absolute; z-index: 6; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; padding: 6px 18px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; pointer-events: none; }
 [data-screen=match] .chip, [data-screen=match] .card { cursor: default; } [data-screen=match] .chip[data-in=false], [data-screen=match] .card[aria-pressed=false] { visibility: hidden; }
 @media (orientation: portrait) { .screen { grid-template-columns: minmax(0, 420px); } }

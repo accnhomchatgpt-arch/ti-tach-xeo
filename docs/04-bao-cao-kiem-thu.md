@@ -1,4 +1,4 @@
-# 04. Báo cáo kiểm thử (Giai đoạn 9)
+# 04. Báo cáo kiểm thử
 
 Phân biệt bốn mức, vì mức sau mới chứng minh được điều mức trước không chứng minh được:
 
@@ -7,7 +7,7 @@ Phân biệt bốn mức, vì mức sau mới chứng minh được điều mứ
 | 1. Kiểm thử tự động từng phần (`npm test`) | Đã chạy |
 | 2. Nhiều trình duyệt riêng trên một máy, qua server thật (`npm run e2e`) | Đã chạy, chỉ với Chromium |
 | 3. Hai, ba điện thoại thật cùng Wi-Fi | **Chưa chạy**, cần người thật, xem phiếu thử bên dưới |
-| 4. Qua Internet | **Chưa chạy**, cần Giai đoạn 10 |
+| 4. Qua Internet, trên game đang chạy thật | Đã chạy với trình duyệt tự động (`live.mjs`, `live-play.mjs`), **chưa** với người thật |
 
 ## Đối chiếu với tiêu chuẩn nghiệm thu
 
@@ -18,9 +18,9 @@ Phân biệt bốn mức, vì mức sau mới chứng minh được điều mứ
 | Đồng bộ nhân vật, nút, cửa, thang máy, hộp, vật phẩm | `netplay.mjs`, `netplay.test.ts` | 1, 2 |
 | Mất mạng, tải lại trang, vào lại; server khởi động lại | `online.mjs`, `netplay.mjs` | 1, 2 |
 | Người mới vào giữa ván không làm đổi ván | `online.mjs` | 1, 2 |
-| COOP_2, COOP_3 giải được trên cùng bản đồ | 24 lời giải bằng nút bấm, `netplay.mjs` | 1, 2 (bot), chưa có người thật |
-| Không bế tắc | `check-level.mjs`, `chaos.ts` | 1 |
-| Không bỏ qua được puzzle | `solo.ts`, `reach.ts` | 1 |
+| COOP_2, COOP_3 giải được trên cùng bản đồ | Đền, Phòng thử: 24 lời giải và `netplay.mjs`; 20 màn mới: `npm run levels`, `worlds*.test.ts`, `live-play.mjs` | 1, 2 (bot), chưa có người thật |
+| Không bế tắc | `check-level.mjs`, `chaos.ts`, `npm run levels -- --mess` | 1 |
+| Không bỏ qua được puzzle | `solo.ts`, `reach.ts`, `alone.ts` | 1 |
 | Thắng do server xác nhận | `hub.test.ts`, `netplay.mjs` | 1, 2 |
 | Nhiều cỡ màn hình, vùng an toàn, nhiều ngón tay | `layout.test.ts`, `mobile.mjs` | 1, 2 (giả lập) |
 | Chuyển ứng dụng, quay lại tab, toàn màn hình | `mobile.mjs`, `online.mjs` | 2 (giả lập) |
@@ -43,17 +43,19 @@ Phân biệt bốn mức, vì mức sau mới chứng minh được điều mứ
 - Chưa chạy trên Safari hay Firefox. iPhone luôn dùng Safari, nên đây là rủi ro lớn nhất.
 - Đứng trên hộp thì không bấm được nút bên dưới; phải đẩy hộp ra.
 - Tốc độ vẽ hình trên điện thoại chưa đo được: máy phát triển không có card đồ họa.
-- Số phòng chịu được trên máy chủ miễn phí phải đo lại ở Giai đoạn 10 rồi đặt biến `MAX_ROOMS`.
+- Số phòng chịu được trên máy chủ miễn phí đang đặt 12, suy từ phép đo giả lập 0,1 CPU.
+- Hai mươi màn mới: độ khó chưa có người thật đánh giá; xem thêm mục Giới hạn trong [tài liệu 06](06-hai-muoi-man.md).
 
 ## Phiếu thử trên máy thật (khoảng 20 phút)
 
-Chạy `npm install`, `npm run online`, rồi mở địa chỉ "Điện thoại cùng Wi-Fi" trên từng máy. Nên có ít nhất một iPhone và một Android.
+Mở **https://ti-tach-xeo.onrender.com** trên từng máy. Nên có ít nhất một iPhone và một Android.
 
 | # | Việc làm | Mong đợi | Kết quả |
 |---|---|---|---|
 | 1 | Một máy tạo phòng, máy kia vào bằng mã | Thấy tên nhau trong vài giây | |
 | 2 | Chơi trọn Đền với 2 người, không xem gợi ý | Thắng được, không ai bế tắc. Ghi thời gian và số lần làm lại | |
-| 3 | Bấm Màn tiếp theo | Sang Phòng thử, đổi nhân vật | |
+| 3 | Bấm Màn tiếp theo | Sang Nhường Đường, đổi nhân vật | |
+| 3b | Chơi tiếp các màn 2 tới 21 | Ghi màn nào quá khó, quá dễ hoặc khó hiểu | |
 | 4 | Vừa giữ nút chạy vừa bấm nhảy | Nhảy ngay, không mất nút chạy | |
 | 5 | Để ý khi cả hai cùng chạy | Hình mượt, đồng đội không giật | |
 | 6 | Nghe nhạc và tiếng động bằng loa ngoài | Có tiếng, không rè, không quá to | |

@@ -7,6 +7,11 @@ export type Expr =
   | { any: Expr[] }
   /** Có người đứng trên nút; `by` giới hạn đúng một nhân vật. */
   | { held: string; by?: string }
+  /** Trên nền di chuyển có ít nhất `min` người hoặc hộp (mặc định 1). */
+  | { aboard: string; min?: number }
+  | { not: Expr }
+  /** Đúng trong `on` giây đầu của mỗi chu kỳ `clock` giây; `from` là độ trễ, tính bằng giây. */
+  | { clock: number; on: number; from?: number }
   /** Cần đã được gạt. */
   | { lever: string }
   | { signal: string }
@@ -19,12 +24,17 @@ export type Expr =
  */
 export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer'; when: Expr; seconds?: number; holdSeconds?: number }
 
-export interface Sensor { kind: 'plate' | 'lever'; x: number; y: number; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean }
+export interface Sensor { kind: 'plate' | 'lever'; x: number; y: number; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
 export type Barrier =
   | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number }
   /** Nền đứng được từ phía trên. Có `loop` thì chạy qua lại, không thì chạy tới `to` khi có tín hiệu và quay về khi mất. */
   | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean }
-export interface CrateSpot { x: number; y: number; /** Giới hạn tâm hộp, để không đẩy vào chỗ kẹt. */ min?: number; max?: number }
+  /**
+   * Tia bắn từ mép vùng theo hướng `dir`, tới khi gặp đất, cửa đóng, hộp hoặc nhân vật cùng nguyên tố (người đó chắn cho bạn đứng sau).
+   * Không có `element` thì nguy hiểm với mọi người. Tia luôn bật; có tín hiệu cùng tên thì tắt.
+   */
+  | { kind: 'beam'; x: number; y: number; w: number; h: number; dir: 'left' | 'right' | 'down'; element?: Role }
+export interface CrateSpot { x: number; y: number; /** Giới hạn tâm hộp, để không đẩy vào chỗ kẹt. */ min?: number; max?: number; /** Số người phải cùng đẩy. */ heavy?: number }
 
 /** Bản đồ đã ghép luật puzzle cho một đội cụ thể (xem compileLevel). Tọa độ tính bằng ô, trục y hướng xuống; vật thể neo ở giữa cạnh đáy. */
 export interface LevelMap {
@@ -39,6 +49,8 @@ export interface LevelMap {
   barriers: Record<string, Barrier>
   crates: CrateSpot[]
   signals: Signal[]
+  /** Đứng được lên đầu nhau. Người đang cõng thì không nhảy được. */
+  stack?: boolean
   /** Khi điều kiện đúng lần đầu, cả đội có `seconds` giây để thoát; hết giờ thì làm lại màn. */
   escape?: { when: Expr; seconds: number }
 }
@@ -83,8 +95,8 @@ export interface SignalState { on: boolean; /** Số nhịp đã giữ, hoặc c
 export interface MoverState { /** 0 ở đầu, 1 ở cuối. */ at: number; dir: 1 | -1; wait: number }
 export interface CrateState { x: number; y: number; vy: number; /** Lớn hơn 0: đang mất, còn từng này nhịp thì trở về. */ lost: number }
 
-/** Nguyên nhân chết: nguyên tố đã chạm, hoặc rơi khỏi bản đồ. */
-export type DeathCause = Role | 'fall'
+/** Nguyên nhân chết: nguyên tố đã chạm, tia không nguyên tố, hoặc rơi khỏi bản đồ. */
+export type DeathCause = Role | 'laser' | 'fall'
 
 /** Toàn bộ trạng thái, chỉ gồm dữ liệu thuần để gửi qua mạng và tua lại được. */
 export interface GameState {

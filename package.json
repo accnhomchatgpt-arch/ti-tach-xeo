@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "e2e": "npm run build -w @trio/client -- --mode single && node e2e/play.mjs && node e2e/puzzle.mjs && node e2e/reset.mjs && node e2e/mobile.mjs && npm run build -w @trio/client && node e2e/online.mjs && node e2e/netplay.mjs && node e2e/audio.mjs && node e2e/soak.mjs",
+    "levels": "node packages/levels/try-level.ts",
     "load": "node e2e/load.mjs",
     "live": "node e2e/live.mjs"
   },
