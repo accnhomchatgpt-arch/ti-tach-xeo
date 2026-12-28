@@ -59,7 +59,7 @@ check(new Set(two).size === 2 && used.join() === '2,2', `Chơi tiếp với hai 
 await dung.page.fill('#code-box', code); await dung.page.click('#join-btn'); await dung.wait(() => online.room)
 check((await dung.page.textContent('#wait-text')).includes('ván sau') && (await an.room()).match.slots.length === 2, 'Dũng vào giữa ván: ngồi chờ, ván đang chạy không đổi')
 await dung.shot('o-wait-pc')
-an.wire.cut(); await dung.wait(() => online.room.hostId !== online.room.players[0].id); check((await binh.room()).hostId === (await binh.room()).you, 'Chủ phòng mất mạng hơn 10 giây: Bình thành chủ phòng')
+an.wire.cut(); await Promise.all([dung, binh].map((p) => p.wait(() => online.room.hostId !== online.room.players[0].id))); check((await binh.room()).hostId === (await binh.room()).you, 'Chủ phòng mất mạng hơn 10 giây: Bình thành chủ phòng')
 an.wire.mend(); await playing(an); check((await an.role()) === two[0] && (await an.room()).hostId === (await an.room()).you, 'An quay lại: đúng vai, nhận lại quyền chủ phòng')
 
 await chi.page.setViewportSize(land); await chi.page.click('#solo-btn'); await chi.wait(() => scene.map.id === 'w1-l01' && !scene.paused && scene.state.tick > 5); await chi.page.keyboard.press('KeyD', { delay: 200 }); await chi.wait(() => scene.state.phase === 'PLAYING')
