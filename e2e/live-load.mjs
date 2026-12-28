@@ -15,7 +15,7 @@ async function room() {
     p.s.on('game:frames', (f) => { const now = performance.now(); if (p.at) p.gaps.push(now - p.at); p.at = now; p.tick = f.t }); return p })
   const ask = (p, e, q = {}) => p.s.timeout(20000).emitWithAck(e, q), seat = await ask(team[0], 'room:create', { name: 'A' }); if (!seat.ok) throw new Error(seat.error)
   for (const p of team.slice(1)) await ask(p, 'room:join', { code: seat.code, name: 'B' })
-  await ask(team[0], 'room:start', { levelId: 'temple' }); for (const p of team) await ask(p, 'game:ready', { n: 1, hash: levelHash(levels.temple) }); all.push(team)
+  for (const p of team.slice(1)) await ask(p, 'room:ready', { ready: true, levelId: 'temple' }); await ask(team[0], 'room:start'); for (const p of team) await ask(p, 'game:ready', { n: 1, hash: levelHash(levels.temple) }); all.push(team)
 }
 const beat = setInterval(() => { for (const team of all) for (const p of team) if (p.on) { const to = Math.floor(p.tick + p.lead + (performance.now() - p.at) * 0.06); if (to <= p.sent || to > p.tick + 110) continue; const m = Array.from({ length: Math.min(to - p.sent, 30) }, (_, i) => ((p.sent + i) % 80 < 40 ? 1 : 2)); p.sent = to; p.s.emit('game:input', { n: 1, t: to, m }) } }, 33)
 try { for (const n of sizes) {

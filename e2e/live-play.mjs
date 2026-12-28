@@ -18,7 +18,8 @@ const all = (f, arg, timeout = 60000) => Promise.all(team.map((p) => p.waitForFu
 await team[0].click('#create-btn'); await team[0].waitForFunction(() => online.room); const code = await team[0].evaluate(() => online.room.code)
 for (const p of team.slice(1)) { await p.fill('#code-box', code); await p.click('#join-btn'); await p.waitForFunction(() => online.room) }
 if (first !== 'temple') await team[0].evaluate((id) => online.socket.emitWithAck('room:level', { levelId: id }), first)
-await team[0].click('#start-btn')
+for (const p of team.slice(1)) { await p.waitForFunction((id) => online.room.levelId === id, first); await p.click('#ready-btn') }
+await team[0].click('#start-btn:enabled')
 
 /** Kịch bản nút bấm, tính trước bằng đúng vật lý của game, theo đúng vai server vừa chia. */
 const planFor = (id, slots) => { const s = new Script(compileLevel(levels[id], slots), ROLES.filter((r) => slots.includes(r))); SOLUTIONS[id](s, slots.length === 3); return s.log.map((q) => slots.map((r) => { const k = q[r] ?? NO_INPUT; return (k.left ? 1 : 0) | (k.right ? 2 : 0) | (k.jump ? 4 : 0) | (k.down ? 8 : 0) })) }

@@ -40,6 +40,7 @@ Nhạc và âm thanh do game tự tổng hợp từ bản nhạc trong `apps/cli
 - [Tám màn lớn: dây, cờ lưu, camera theo khu](docs/07-tam-man-lon.md)
 - [Năm màn bản đồ lớn: ánh sáng và gương, ghế xích đu, nút Bản đồ](docs/08-nam-man-ban-do-lon.md)
 - [Tiến trình và mở khóa màn](docs/09-tien-trinh-mo-khoa.md)
+- [Quyền Trưởng phòng](docs/10-quyen-truong-phong.md)
 - [Đưa game lên Internet](docs/05-dua-len-internet.md)
 - [Báo cáo kiểm thử và phiếu thử trên máy thật](docs/04-bao-cao-kiem-thu.md)
 

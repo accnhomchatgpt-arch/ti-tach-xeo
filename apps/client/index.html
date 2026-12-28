@@ -62,16 +62,25 @@
     <p id="code" class="title"></p>
     <div class="links"><button id="copy-btn">Sao chép link</button><button id="share-btn">Chia sẻ</button></div>
     <p id="level-progress" class="progress"></p>
-    <div id="level-row" class="option" aria-label="Màn chơi"></div>
+    <div id="picked" aria-label="Màn đang chọn"></div>
+    <button id="pick-btn" class="main" hidden>CHỌN MÀN</button>
+    <p id="guest-note"></p>
   </div>
   <div class="side form">
     <ol id="slots"></ol>
     <p id="lobby-msg" class="msg" role="status"></p>
     <button id="start-btn" class="main"></button>
+    <button id="ready-btn" class="main" aria-pressed="false" hidden></button>
     <p id="wait-text"></p>
     <button id="leave-btn">Rời phòng</button>
   </div>
 </main>
+<ul id="asks" role="alert" hidden></ul>
+<section id="confirm" class="sheet" role="alertdialog" aria-labelledby="confirm-title" hidden>
+  <h2 id="confirm-title"></h2>
+  <p>Người này sẽ về trang chủ, và chỉ vào lại được khi bạn đồng ý.</p>
+  <div class="links"><button id="confirm-no">Thôi</button><button id="confirm-yes" class="danger">Mời ra</button></div>
+</section>
 <section id="match" class="sheet" hidden>
   <div id="match-me"></div>
   <h2 id="match-title"></h2>
@@ -81,6 +90,7 @@
 <section id="guide" class="sheet" hidden>
   <h2>Cách chơi</h2>
   <ul>
+    <li>Người tạo phòng là Trưởng phòng: chọn màn, bắt đầu, và mời ra người phá đám.</li>
     <li>Máy chủ tự chia nhân vật và đổi vai sau mỗi ván.</li>
     <li><b data-ink="fire">Tách</b> chỉ lội được hồ lửa, <b data-ink="water">Tí</b> chỉ lội hồ nước, <b data-ink="acid">Xèo</b> chỉ lội hồ axít.</li>
     <li>Nút sáng màu nào thì điều khiển cửa, cầu hay thang máy màu đó.</li>

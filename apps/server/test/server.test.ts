@@ -25,7 +25,8 @@ it('ba máy qua socket thật: tạo, vào, từ chối người thứ tư, phâ
   const seat = await a!.ask('room:create', { name: 'An' }); expect(seat.ok).toBe(true)
   const sb = await b!.ask('room:join', { code: seat.code.toLowerCase(), name: 'Bình' }); await c!.ask('room:join', { code: `http://x/?room=${seat.code}`, name: 'Chi' })
   expect(await d!.ask('room:join', { code: seat.code, name: 'Dũng' })).toEqual({ ok: false, error: 'full' })
-  expect(await b!.ask('room:start')).toEqual({ ok: false, error: 'not-host' }); expect((await a!.ask('room:start')).ok).toBe(true)
+  expect(await b!.ask('room:start')).toEqual({ ok: false, error: 'not-host' }); expect(await a!.ask('room:start')).toEqual({ ok: false, error: 'not-ready' })
+  for (const p of [b, c]) await p!.ask('room:ready', { ready: true, levelId: 'temple' }); expect((await a!.ask('room:start')).ok).toBe(true)
   await until(() => a!.room?.match && b!.room?.match && c!.room?.match)
   expect(b!.room!.match).toEqual(a!.room!.match); expect(c!.room!.match).toEqual(a!.room!.match); expect(new Set(Object.values(a!.room!.match!.roles)).size).toBe(3)
   for (const p of [a, b, c]) await p!.ask('game:ready', { n: 1, hash: levelHash(levels.temple) })
@@ -39,7 +40,7 @@ it('ba máy qua socket thật: tạo, vào, từ chối người thứ tư, phâ
 it('server tắt rồi bật lại giữa ván: hai người vào lại đúng phòng, đúng vai', async () => {
   const one = await serve(), [a, b] = [client(one.port), client(one.port)]
   const sa = await a!.ask('room:create', { name: 'An' }), sb = await b!.ask('room:join', { code: sa.code, name: 'Bình' })
-  await a!.ask('room:start'); await until(() => b!.room?.match && a!.room?.match); const { roles } = a!.room!.match!
+  await b!.ask('room:ready', { ready: true, levelId: 'temple' }); await a!.ask('room:start'); await until(() => b!.room?.match && a!.room?.match); const { roles } = a!.room!.match!
   await one.close()
   const two = await serve({ port: one.port }), [a2, b2] = [client(two.port), client(two.port)]
   expect((await b2!.ask('room:resume', { code: sb.code, token: sb.token, sure: true, save: b!.save })).ok).toBe(true)
@@ -75,7 +76,7 @@ it('một IP không chiếm được hết chỗ; ngắt bớt thì vào lại �
 })
 it('gửi dồn nút bấm và gói quá lớn: người gửi chịu thiệt, đồng đội vẫn chơi', async () => {
   const { port, hub } = await serve(), a = client(port), b = client(port)
-  const seat = await a.ask('room:create', { name: 'An' }); await b.ask('room:join', { code: seat.code, name: 'Bình' }); await a.ask('room:start')
+  const seat = await a.ask('room:create', { name: 'An' }); await b.ask('room:join', { code: seat.code, name: 'Bình' }); await b.ask('room:ready', { ready: true, levelId: 'temple' }); await a.ask('room:start')
   for (const p of [a, b]) await p.ask('game:ready', { n: 1, hash: levelHash(levels.temple) })
   await until(() => a.room!.match!.phase === 'playing' && !a.room!.pause); const sim = [...hub.rooms.values()][0]!.sim!
   const beat = setInterval(() => { for (const p of [a, b]) p.s.emit('game:input', { n: 1, t: sim.state.tick + 4, m: [0, 0, 0, 0] }) }, 16)
@@ -99,4 +100,19 @@ it('trang có đủ đầu mục bảo vệ', async () => {
   expect(headers.get('content-security-policy')).toContain("frame-ancestors 'none'"); expect(headers.get('x-content-type-options')).toBe('nosniff'); expect(headers.get('referrer-policy')).toBe('no-referrer')
   expect(headers.get('content-encoding')).toBe('gzip'); expect(await (await fetch(`http://127.0.0.1:${port}/`)).text()).toBe('game')
   const plain = await fetch(`http://127.0.0.1:${port}/`, { headers: { 'accept-encoding': 'identity' } }); expect(plain.headers.get('content-encoding')).toBeNull(); expect(await plain.text()).toBe('game')
+})
+
+it('quyền Trưởng phòng qua socket thật: không giả mạo được; mời ra rồi xin vào lại', async () => {
+  const { port, hub } = await serve(), [a, b, c] = [client(port), client(port), client(port)], heard: string[] = []
+  const seat = await a!.ask('room:create', { name: 'An', who: 'a' }), sb = await b!.ask('room:join', { code: seat.code, name: 'Bình', who: 'b' }); await c!.ask('room:join', { code: seat.code, name: 'Chi', who: 'c' })
+  await until(() => a!.room?.players.length === 3 && b!.room?.players.length === 3 && c!.room?.players.length === 3); const ids = a!.room!.players.map((p) => p.id)
+  // Gửi kèm mọi thứ có thể nghĩ ra để tự nhận là Trưởng phòng
+  const lie = { hostId: b!.room!.you, you: ids[0], host: true, token: seat.token }
+  for (const [e, q] of [['room:kick', { id: ids[2] }], ['room:level', { levelId: 'training' }], ['room:start', {}], ['room:stop', {}], ['room:answer', { id: 'x', yes: true }]] as const) expect(await b!.ask(e, { ...q, ...lie }), e).toEqual({ ok: false, error: 'not-host' })
+  for (const id of [null, 5, {}, 'x'.repeat(99)]) expect((await a!.ask('room:kick', { id })).error).toBe('bad-request')
+  b!.s.on('room:kicked', () => heard.push('kicked')); b!.s.on('room:seat', (s: { token: string }) => heard.push(s.token))
+  expect((await a!.ask('room:kick', { id: ids[1] })).ok).toBe(true); await until(() => heard.length === 1 && a!.room!.players.length === 2)
+  expect(b!.s.connected).toBe(true); expect((await b!.ask('room:ready', { ready: true, levelId: 'temple' })).error).toBe('not-found'); expect((await b!.ask('room:resume', { ...sb, sure: true, save: b!.save })).error).toBe('kicked')
+  expect((await b!.ask('room:join', { code: seat.code, name: 'Bình', who: 'khac' })).error).toBe('ask'); await until(() => a!.room!.asks.length === 1); expect(c!.room!.asks).toEqual([])
+  await a!.ask('room:answer', { id: a!.room!.asks[0]!.id, yes: true }); await until(() => heard.length === 2 && b!.room!.players.length === 3); expect(heard[1]).not.toBe(sb.token); expect(hub.rooms.size).toBe(1)
 })

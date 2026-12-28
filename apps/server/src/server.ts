@@ -108,14 +108,19 @@ export async function startServer(o: ServerOptions) {
     const text = (v: unknown, max: number) => { if (typeof v !== 'string' || v.length > max) throw new Refused('bad-request'); return v }
     /** Tiến trình hỏng hay quá dài thì coi như chưa có, không chặn người chơi vào phòng. */
     const passOf = (q: Record<string, unknown>) => (typeof q.pass === 'string' && q.pass.length <= 4000 ? q.pass : undefined)
+    /** Mã ngẫu nhiên của trình duyệt cùng địa chỉ mạng: nhận ra người từng bị mời ra. */
+    const from = (q: Record<string, unknown>) => ({ ...(typeof q.who === 'string' && q.who.length <= 64 ? { who: q.who } : {}), ip })
     /** Dò mã phòng bằng cách thử liên tục sẽ hết lượt. */
-    const guard = <T>(f: () => T) => { if ((tries.get(ip) ?? 0) >= limit) throw new Refused('too-fast'); try { return f() } catch (e) { if (e instanceof Refused && e.code === 'not-found') spend(ip); throw e } }
+    const guard = <T>(f: () => T) => { if ((tries.get(ip) ?? 0) >= limit) throw new Refused('too-fast'); try { return f() } catch (e) { if (e instanceof Refused && (e.code === 'not-found' || e.code === 'ask')) spend(ip); throw e } }
 
-    on('room:create', (q) => { const name = text(q.name, 100); spend(ip); return hub.create(conn, name, passOf(q)) })
-    on('room:join', (q) => { const code = cleanCode(text(q.code, 300)), name = text(q.name, 100); return guard(() => hub.join(conn, code, name, passOf(q))) })
-    on('room:resume', (q) => { const code = text(q.code, 10), token = text(q.token, 64), save = q.save === undefined ? undefined : text(q.save, 6000); return guard(() => hub.resume(conn, code, token, q.sure === true, save, passOf(q))) })
+    on('room:create', (q) => { const name = text(q.name, 100); spend(ip); return hub.create(conn, name, passOf(q), from(q)) })
+    on('room:join', (q) => { const code = cleanCode(text(q.code, 300)), name = text(q.name, 100); return guard(() => hub.join(conn, code, name, passOf(q), from(q))) })
+    on('room:resume', (q) => { const code = text(q.code, 10), token = text(q.token, 64), save = q.save === undefined ? undefined : text(q.save, 6000); return guard(() => hub.resume(conn, code, token, q.sure === true, save, passOf(q), from(q))) })
     on('room:leave', () => hub.leave(conn))
     on('room:level', (q) => { if (!isLevel(q.levelId)) throw new Refused('bad-request'); hub.level(conn, q.levelId) })
+    on('room:ready', (q) => { if (!isLevel(q.levelId)) throw new Refused('bad-request'); hub.set(conn, q.ready === true, q.levelId) })
+    on('room:kick', (q) => hub.kick(conn, text(q.id, 16)))
+    on('room:answer', (q) => hub.answer(conn, text(q.id, 16), q.yes === true))
     on('room:ping', () => {})
     on('room:start', () => hub.start(conn))
     on('room:next', (q) => { if (typeof q.n !== 'number') throw new Refused('bad-request'); hub.next(conn, q.n) })

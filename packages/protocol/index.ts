@@ -2,7 +2,7 @@ import { ROLES, type GameState, type Input, type Role } from '@trio/game-core'
 import type { LevelId } from '@trio/levels'
 
 /** Tăng khi đổi tin nhắn mạng. Bản game cũ sẽ được nhắc tải lại trang. */
-export const PROTOCOL = 3
+export const PROTOCOL = 4
 export const MAX_PLAYERS = 3
 export const NAME_LENGTH = 12
 /** Không có 0/O, 1/I/L để đọc cho nhau nghe không nhầm. */
@@ -27,15 +27,20 @@ export interface Match {
   result?: Result
 }
 export interface Result { time: number; resets: number; gems: boolean[] }
-/** `done`: số màn người này đã hoàn thành. */
-export interface PlayerView { id: string; name: string; present: boolean; done: number }
+/**
+ * `done`: số màn người này đã hoàn thành. `ready`: đã bấm Sẵn sàng cho màn đang chọn.
+ * `guest`: người này chưa mở màn đang chọn, nên chơi cùng được nhưng thắng thì không tính vào tiến trình của họ.
+ */
+export interface PlayerView { id: string; name: string; present: boolean; done: number; ready: boolean; guest: boolean }
 export interface RoomView {
   code: string
   you: string
   hostId: string
   levelId: LevelId
   players: PlayerView[]
-  /** Tiến trình chung: màn mà mọi người có mặt đều đã xong, và màn cả đội được chơi. Do server tính. */
+  /** Người từng bị mời ra đang xin vào lại. Chỉ Trưởng phòng nhận được danh sách này. */
+  asks: { id: string; name: string }[]
+  /** Tiến trình của Trưởng phòng: màn đã xong, và màn được chọn. Do server tính. */
   done: LevelId[]
   open: LevelId[]
   match: Match | null
@@ -51,20 +56,27 @@ export interface RoomView {
 }
 
 export interface Progress { pass: string; done: LevelId[] }
-export type ErrorCode = 'full' | 'not-found' | 'in-use' | 'not-host' | 'too-few' | 'busy' | 'too-fast' | 'bad-request' | 'old-client' | 'server-full' | 'locked'
-export type NoticeCode = 'timeout' | 'left' | 'load-failed' | 'stopped'
+export type ErrorCode = 'full' | 'not-found' | 'in-use' | 'not-host' | 'too-few' | 'busy' | 'too-fast' | 'bad-request' | 'old-client' | 'server-full' | 'locked' | 'not-ready' | 'owner' | 'ask' | 'kicked'
+export type NoticeCode = 'timeout' | 'left' | 'load-failed' | 'stopped' | 'kicked'
 export type Reply<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode }
 /** Mã bí mật của ghế, chỉ chủ ghế có. Ai giữ mã này thì vào lại đúng nhân vật cũ. */
 export type Seat = { code: string; token: string }
 type Ack<T = unknown> = (reply: Reply<T>) => void
 
 export interface ClientEvents {
-  'room:create': (q: { name: string; pass?: string }, ack: Ack<Seat>) => void
-  'room:join': (q: { code: string; name: string; pass?: string }, ack: Ack<Seat>) => void
+  'room:create': (q: { name: string; pass?: string; who?: string }, ack: Ack<Seat>) => void
+  /** `who`: mã ngẫu nhiên của trình duyệt, chỉ để nhận ra người từng bị mời ra. Lỗi `ask`: đã chuyển lời xin vào cho Trưởng phòng, chờ `room:seat` hoặc `room:denied`. */
+  'room:join': (q: { code: string; name: string; pass?: string; who?: string }, ack: Ack<Seat>) => void
   /** `sure`: đúng tab đang giữ ghế (tải lại trang, rớt mạng). Không `sure` thì chỉ nhận lại ghế đang trống. */
-  'room:resume': (q: Seat & { sure: boolean; save?: string; pass?: string }, ack: Ack<Seat>) => void
+  'room:resume': (q: Seat & { sure: boolean; save?: string; pass?: string; who?: string }, ack: Ack<Seat>) => void
   'room:leave': (q: Record<string, never>, ack: Ack) => void
   'room:level': (q: { levelId: LevelId }, ack: Ack) => void
+  /** Thành viên báo đã sẵn sàng cho màn `levelId`. Trưởng phòng đổi màn thì phải báo lại. */
+  'room:ready': (q: { ready: boolean; levelId: LevelId }, ack: Ack) => void
+  /** Trưởng phòng mời một người ra khỏi phòng. */
+  'room:kick': (q: { id: string }, ack: Ack) => void
+  /** Trưởng phòng trả lời người từng bị mời ra đang xin vào lại. */
+  'room:answer': (q: { id: string; yes: boolean }, ack: Ack) => void
   /** Chơi màn đang chọn (từ phòng chờ), hoặc chơi lại màn vừa xong (từ màn kết quả). */
   'room:start': (q: Record<string, never>, ack: Ack) => void
   /** Đồng ý sang màn kế sau ván `n`. */
@@ -91,6 +103,11 @@ export interface ServerEvents {
   'game:sync': (q: { n: number; state: GameState }) => void
   'game:frames': (q: Frames) => void
   'room:notice': (n: { code: NoticeCode; name?: string }) => void
+  /** Bị Trưởng phòng mời ra. Ghế cũ không còn dùng được. */
+  'room:kicked': () => void
+  /** Trưởng phòng đã cho vào, hoặc không. */
+  'room:seat': (seat: Seat) => void
+  'room:denied': () => void
   /** Ghế này vừa được mở ở nơi khác. */
   'room:replaced': () => void
 }

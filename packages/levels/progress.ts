@@ -23,6 +23,4 @@ export function isOpen(done: Done, id: LevelId): boolean {
 export const current = (done: Done): LevelId => CAMPAIGN.find((id) => !done.includes(id)) ?? CAMPAIGN.at(-1)!
 /** Ghi nhận hoàn thành. Màn chưa mở thì không tính. */
 export const finish = (done: Done, id: LevelId): LevelId[] => tidy(isOpen(done, id) ? [...done, id] : done)
-/** Tiến trình chung của một đội: những màn mà ai cũng đã xong. */
-export const shared = (team: Done[]): LevelId[] => CAMPAIGN.filter((id) => team.every((d) => d.includes(id)))
 export const numberOf = (id: LevelId) => (place.get(id) ?? -1) + 1

@@ -19,13 +19,18 @@ export function keepTeam(p: Progress) { team = p; write(PASS, p) }
 export const soloDone = (): Done => tidy([...solo, ...tidy(read(SOLO).done), ...stored().done])
 export function finishSolo(id: LevelId) { solo = finish(soloDone(), id); write(SOLO, { done: solo }) }
 
+/** Mã ngẫu nhiên của trình duyệt này. Chỉ dùng để phòng nhận ra người từng bị mời ra, không gắn với danh tính nào. */
+export function browserId(): string {
+  try { const old = localStorage.getItem('trio.who'); if (old) return old; const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('trio.who', id); return id } catch { return '' }
+}
+
 export const progressText = (done: Done) => `Đã hoàn thành ${done.length}/${CAMPAIGN.length} màn`
 
 const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="5" y="10.5" width="14" height="10" rx="2.6" fill="currentColor"/></svg>'
 
 export interface CardOptions { ids: readonly LevelId[]; done: Done; open: (id: LevelId) => boolean; picked: LevelId; name: (id: LevelId) => string; thumb: (id: LevelId) => HTMLCanvasElement; /** Người xem không được chọn. */ frozen?: boolean; go: string; pick(id: LevelId): void }
-/** Thẻ của từng màn: đã xong có dấu tích, đang tới lượt có nút bắt đầu, chưa mở có ổ khóa. Dùng chung cho phòng chờ và bảng chọn màn. */
+/** Thẻ của từng màn: đã xong có dấu tích, đang tới lượt có nút bắt đầu, chưa mở có ổ khóa. Dùng chung cho chơi một mình và phòng chơi. */
 export function levelCards(o: CardOptions): HTMLButtonElement[] {
   const turn = current(o.done)
   return o.ids.map((id) => {

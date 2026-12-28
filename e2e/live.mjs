@@ -16,7 +16,7 @@ try {
   check((await team[0].page.evaluate(() => online.socket.io.engine.transport.name)) === 'websocket', 'Dùng WebSocket')
   await team[0].page.fill('#name', 'An'); await team[0].page.click('#create-btn'); await team[0].page.waitForFunction(() => online.room); const { code } = await team[0].page.evaluate(() => online.room)
   for (const p of team.slice(1)) { await p.page.fill('#name', p.name); await p.page.fill('#code-box', code); await p.page.click('#join-btn'); await p.page.waitForFunction(() => online.room) }
-  await team[0].page.waitForFunction(() => online.room.players.length === 3); await team[0].page.click('#start-btn')
+  await team[0].page.waitForFunction(() => online.room.players.length === 3); for (const p of team.slice(1)) await p.page.click('#ready-btn'); await team[0].page.click('#start-btn:enabled')
   await Promise.all(team.map((p) => p.page.waitForFunction(() => online.room.match?.phase === 'playing' && online.link && !online.link.halted && document.querySelector('#match').hidden)))
   const roles = await Promise.all(team.map((p) => p.page.evaluate(() => online.room.match.roles[online.room.you]))); check(new Set(roles).size === 3, `Ba người ba vai: ${roles.join(', ')}`)
   const me = roles[0], x = (p) => p.page.evaluate((r) => online.link.sure.players.find((q) => q.role === r).x, me), from = await x(team[1])

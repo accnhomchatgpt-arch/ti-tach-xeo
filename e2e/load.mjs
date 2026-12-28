@@ -18,7 +18,7 @@ async function room() {
     p.s.on('room:state', (r) => { p.on = r.match?.phase === 'playing' && !r.pause }); p.s.on('game:sync', (q) => { p.tick = p.sent = q.state.tick })
     p.s.on('game:frames', (f) => { const now = performance.now(); if (p.at) p.gaps.push(now - p.at); p.at = now; p.tick = f.t }); p.s.on('connect', () => p.s.io.engine.on('data', (d) => { bytes += d.length ?? 0 })); return p })
   const { code } = await team[0].s.emitWithAck('room:create', { name: 'A' }); for (const p of team.slice(1)) await p.s.emitWithAck('room:join', { code, name: 'B' })
-  await team[0].s.emitWithAck('room:start', { levelId: 'temple' }); for (const p of team) await p.s.emitWithAck('game:ready', { n: 1, hash: levelHash(levels.temple) }); all.push(team)
+  for (const p of team.slice(1)) await p.s.emitWithAck('room:ready', { ready: true, levelId: 'temple' }); await team[0].s.emitWithAck('room:start', {}); for (const p of team) await p.s.emitWithAck('game:ready', { n: 1, hash: levelHash(levels.temple) }); all.push(team)
 }
 const beat = setInterval(() => { for (const team of all) for (const p of team) if (p.on) { const to = p.tick + 9; if (to <= p.sent) continue; const m = Array.from({ length: Math.min(to - p.sent, 30) }, (_, i) => ((p.sent + i) % 80 < 40 ? 1 : 2)); p.sent = to; p.s.volatile.emit('game:input', { n: 1, t: to, m }) } }, 33)
 for (const n of sizes) {

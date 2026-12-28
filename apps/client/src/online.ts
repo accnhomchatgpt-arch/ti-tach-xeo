@@ -1,7 +1,7 @@
 import { type LevelMap, type Role } from '@trio/game-core'
 import { levels, nextLevel, type LevelId } from '@trio/levels'
 import { cleanCode, CODE_LENGTH, levelHash, MAX_PLAYERS, PROTOCOL, type Frames, type NoticeCode, type Result, type RoomView, type ServerEvents, type Progress, type Seat } from '@trio/protocol'
-import { CAMPAIGN, keepTeam, levelCards, progressText, teamPass } from './progress.ts'
+import { browserId, CAMPAIGN, keepTeam, progressText, teamPass, type CardOptions } from './progress.ts'
 import { io } from 'socket.io-client'
 import { Netplay } from './netplay.ts'
 
@@ -19,7 +19,10 @@ export interface App {
   refresh(): void
   closeMenu(): void
   summary(r: Result): HTMLElement[]
-  winTitle(id: LevelId): void
+  /** `counted`: thắng có được tính vào tiến trình của mình không. */
+  winTitle(id: LevelId, counted: boolean): void
+  /** Mở bảng chọn màn cho Trưởng phòng; null là đóng. */
+  chooseLevel(o: Pick<CardOptions, 'done' | 'open' | 'picked' | 'go' | 'pick'> | null): void
   cue(c: 'join' | 'go'): void
   thumb(id: LevelId): HTMLCanvasElement
   /** Báo khi người chơi mở hay đóng menu, hoặc cầm dọc máy. */
@@ -32,12 +35,13 @@ type Saved = Seat & { save?: string }
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E
 const ERROR: Record<string, string> = {
   full: 'Phòng đã đủ 3 người.', 'not-found': 'Không tìm thấy phòng này. Kiểm tra lại mã nhé.', 'in-use': 'Ghế này đang được dùng ở một tab khác.',
-  'not-host': 'Chỉ chủ phòng làm được việc này.', 'too-few': 'Cần ít nhất 2 người để bắt đầu.', busy: 'Phòng đang chơi.', 'too-fast': 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.',
+  'not-host': 'Chỉ Trưởng phòng làm được việc này.', 'not-ready': 'Chưa phải ai cũng sẵn sàng.', owner: 'Không thể mời Trưởng phòng ra khỏi phòng của họ.',
+  ask: 'Phòng này cần Trưởng phòng đồng ý thì bạn mới vào được. Đang chờ trả lời…', kicked: 'Trưởng phòng chưa đồng ý cho bạn vào lại phòng này.', 'too-few': 'Cần ít nhất 2 người để bắt đầu.', busy: 'Phòng đang chơi.', 'too-fast': 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.',
   'old-client': 'Game vừa có bản mới. Hãy tải lại trang.', 'server-full': 'Máy chủ đang đầy. Thử lại sau ít phút.', locked: 'Màn này chưa mở khóa.', offline: 'Chưa kết nối được máy chủ. Thử lại nhé.',
 }
 const NOTICE: Record<NoticeCode, (name: string) => string> = {
   timeout: (n) => `${n} chưa quay lại nên cả đội về phòng chờ.`, left: (n) => `${n} đã rời phòng nên ván chơi dừng lại.`,
-  'load-failed': (n) => `${n || 'Một máy'} chưa tải xong màn. Thử bắt đầu lại nhé.`, stopped: (n) => `${n} đã đưa cả đội về phòng chờ.`,
+  'load-failed': (n) => `${n || 'Một máy'} chưa tải xong màn. Thử bắt đầu lại nhé.`, stopped: (n) => `${n} đã đưa cả đội về phòng chờ.`, kicked: (n) => `${n} đã được mời ra khỏi phòng.`,
 }
 
 const KEY = 'trio.seat'
@@ -66,12 +70,12 @@ export function startOnline(app: App) {
     const name = $<HTMLInputElement>('name').value.trim(), buttons = [...$('home').querySelectorAll('button')]
     try { localStorage.setItem(nameKey, name) } catch { /* bỏ qua */ }
     say('home-msg', socket.connected ? '' : 'Đang chờ máy chủ…'); for (const b of buttons) b.disabled = true
-    const r = await call(event, { ...q, name, pass: teamPass() }, 75_000)
+    const r = await call(event, { ...q, name, pass: teamPass(), who: browserId() }, 75_000)
     for (const b of buttons) b.disabled = false
     if (r.ok) { keep({ code: r.code!, token: r.token!, ...(seat?.save ? { save: seat.save } : {}) }); say('home-msg', ''); refresh() } else { seat = null; say('home-msg', ERROR[r.error!] ?? ERROR.offline!) }
   }
   async function resume(s: Saved, sure: boolean) {
-    const r = await call('room:resume', { ...s, sure, pass: teamPass() })
+    const r = await call('room:resume', { ...s, sure, pass: teamPass(), who: browserId() })
     if (r.ok) keep({ ...s, ...(seat?.save ? { save: seat.save } : {}) })
     return r
   }
@@ -81,7 +85,7 @@ export function startOnline(app: App) {
     if (r.ok && (busy || document.hidden)) void call('room:away', { away: true })
     if (r.ok || r.error === 'offline') return
     if (r.error === 'too-fast') { setTimeout(back, 5000); return }
-    write(local, null); home('Phòng cũ không còn nữa. Tạo phòng mới nhé.')
+    write(local, null); home(r.error === 'kicked' ? KICKED : 'Phòng cũ không còn nữa. Tạo phòng mới nhé.')
   }
 
   socket.on('connect', () => { void back(); refresh() })
@@ -103,6 +107,7 @@ export function startOnline(app: App) {
   socket.on('room:state', (r: RoomView) => {
     if (room && r.players.filter((p) => p.present).length > room.players.filter((p) => p.present).length) app.cue('join')
     if (r.match?.phase === 'playing' && room?.match?.phase === 'loading') app.cue('go')
+    if (room && r.hostId !== room.hostId && room.code === r.code) say('lobby-msg', r.hostId === r.you ? 'Bạn là Trưởng phòng từ bây giờ.' : `${nameOf(r, r.hostId)} là Trưởng phòng từ bây giờ.`)
     room = r
     if (link && (r.pause || r.match?.phase !== 'playing')) { link.halted = true; app.refresh() }
     pauseEnd = r.pause ? performance.now() + r.pause.left : 0
@@ -113,6 +118,9 @@ export function startOnline(app: App) {
   socket.on('room:save', (save: string) => { seat = { ...(seat ?? { code: '', token: '' }), save }; if (seat.token) keep(seat) })
   socket.on('room:progress', (p: Progress) => keepTeam(p))
   socket.on('room:notice', (n: { code: NoticeCode; name?: string }) => { say('lobby-msg', NOTICE[n.code](n.name ?? '')) })
+  socket.on('room:kicked', () => { write(local, null); home(KICKED) })
+  socket.on('room:seat', (s: Seat) => { keep({ ...s, ...(seat?.save ? { save: seat.save } : {}) }); say('home-msg', ''); refresh() })
+  socket.on('room:denied', () => { if (!room) say('home-msg', ERROR.kicked!) })
   socket.on('room:replaced', () => home('Phòng đang mở ở một tab khác, hoặc bạn đã vắng quá lâu.'))
 
   // Điện thoại chuyển ứng dụng: báo cho đồng đội biết. Quay lại thì kiểm tra ngay kết nối còn sống không.
@@ -126,6 +134,7 @@ export function startOnline(app: App) {
   // Mở menu hay cầm dọc máy giữa ván thì cả đội chờ, giống như vắng mặt.
   app.onBusy((b) => { if (b === busy) return; busy = b; if (room && (!b || (room.match && room.match.phase !== 'results'))) void call('room:away', { away: b }) })
   function hideMatch() { for (const id of ['vote-btn', 'stop-btn', 'match-leave', 'toast']) $(id).hidden = true; $<HTMLButtonElement>('win-btn').disabled = false; toastAt = 0 }
+  const nameOf = (r: RoomView, id: string) => r.players.find((p) => p.id === id)?.name ?? ''
   function unlink() { if (link) { link = null; app.setLink(null, null) } revealed = 0 }
   /** Đo thời gian tin đi và về, để biết nên chạy trước server bao nhiêu. */
   async function ping() { const t = performance.now(); if ((await call('room:ping', {}, 3000)).ok) rtt = Math.min(rtt * 1.5, performance.now() - t) }
@@ -153,6 +162,9 @@ export function startOnline(app: App) {
       $('menu-wait').textContent = pause.mine ? `Cả đội đang chờ bạn. Còn ${s} giây.` : ''
     }
     if (!pause) $('menu-wait').textContent = ''
+    drawAsks()
+    if (!room || !me || match || room.hostId !== room.you || !room.players.some((p) => p.id === target)) { target = ''; $('confirm').hidden = true }
+    if (choosing && (!room || room.match || room.hostId !== room.you)) { choosing = false; app.chooseLevel(null) }
     if (!room || !me) return
     const host = room.hostId === room.you, here = room.players.filter((p) => p.present).length
     if (match) {
@@ -176,24 +188,53 @@ export function startOnline(app: App) {
     opened = built = 0; readyFor = ''; unlink()
     app.show('lobby'); hideMatch()
     $('code').textContent = room.code
-    $('slots').replaceChildren(...Array.from({ length: MAX_PLAYERS }, (_, i) => {
-      const p = room!.players[i], li = document.createElement('li'), name = document.createElement('b'), note = document.createElement('span')
-      li.dataset.state = !p ? 'empty' : p.present ? 'on' : 'off'
+    const slots = $('slots'), look = JSON.stringify([room.players, host, room.match?.roles, room.levelId])
+    if (slots.dataset.look !== look) { slots.dataset.look = look; slots.replaceChildren(...Array.from({ length: MAX_PLAYERS }, (_, i) => {
+      const p = room!.players[i], li = document.createElement('li'), name = document.createElement('b'), note = document.createElement('span'), boss = p?.id === room!.hostId
+      li.dataset.state = !p ? 'empty' : p.present ? 'on' : 'off'; li.dataset.ready = String(!!p?.ready && !room!.match)
       name.textContent = p ? p.name : i === 2 ? 'Người thứ ba' : 'Đang chờ…'
-      note.textContent = !p ? (i === 2 ? 'Có thì vui hơn, không bắt buộc' : 'Gửi mã phòng cho bạn bè') : [p.id === room!.you && 'Bạn', p.id === room!.hostId && 'Chủ phòng', `Xong ${p.done} màn`, p.present ? (room!.match ? (room!.match.roles[p.id] ? 'Đang chơi' : 'Chờ ván sau') : 'Sẵn sàng') : 'Mất kết nối'].filter(Boolean).join(', ')
+      note.textContent = !p ? (i === 2 ? 'Có thì vui hơn, không bắt buộc' : 'Gửi mã phòng cho bạn bè') : [p.id === room!.you && 'Bạn', boss && 'Trưởng phòng', `Xong ${p.done} màn`, !p.present ? 'Mất kết nối' : room!.match ? (room!.match.roles[p.id] ? 'Đang chơi' : 'Chờ ván sau') : boss ? '' : p.ready ? 'Sẵn sàng' : 'Chưa sẵn sàng'].filter(Boolean).join(', ')
       li.append(name, note)
+      if (host && p && p.id !== room!.you) {
+        const out = document.createElement('button'); out.textContent = 'Mời ra'; out.className = 'kick'; out.setAttribute('aria-label', `Mời ${p.name} ra khỏi phòng`)
+        out.onclick = () => { target = p.id; $('confirm-title').textContent = `Mời ${p.name} ra khỏi phòng?`; $('confirm').hidden = false; $('confirm-no').focus() }
+        li.append(out)
+      }
+      return li
+    })) }
+    const boss = nameOf(room, room.hostId), number = CAMPAIGN.indexOf(room.levelId) + 1, picked = $('picked')
+    $('level-progress').textContent = `${progressText(room.done)}${host ? '' : ` (theo ${boss})`}`
+    if (picked.dataset.level !== room.levelId) {
+      picked.dataset.level = room.levelId
+      const text = document.createElement('p'), small = document.createElement('span'), big = document.createElement('b')
+      small.textContent = 'Màn đang chọn'; big.textContent = app.levelName[room.levelId]; text.append(small, big); picked.replaceChildren(app.thumb(room.levelId), text)
+    }
+    $('pick-btn').hidden = !host || !!room.match
+    const guests = room.players.filter((p) => p.guest && p.present), others = guests.filter((p) => p.id !== room!.you).map((p) => p.name).join(' và ')
+    const can = room.open.includes(room.levelId)
+    $('guest-note').textContent = host ? (!can ? 'Bạn chưa mở màn này. Hãy chọn màn khác.' : others ? `${others} chưa mở màn này: chơi cùng được, nhưng thắng không tính cho ${others}.` : '') : me.guest ? 'Bạn chưa mở màn này: chơi cùng được, nhưng thắng không tính vào tiến trình của bạn.' : ''
+    const start = $<HTMLButtonElement>('start-btn'), late = room.players.filter((p) => p.present && !p.ready).map((p) => p.name)
+    start.hidden = !host; start.disabled = here < 2 || !!room.match || !!late.length || !can
+    start.textContent = here < 2 ? 'Cần thêm 1 người' : room.match ? 'Phòng đang chơi' : late.length ? `Chờ ${late.join(' và ')} sẵn sàng` : `Bắt đầu ${number ? `màn ${number}` : 'Sân tập'} với ${here} người`
+    const ready = $('ready-btn'); ready.hidden = host || !!room.match; ready.setAttribute('aria-pressed', String(me.ready)); ready.textContent = me.ready ? 'Đã sẵn sàng (bấm để đổi ý)' : 'SẴN SÀNG'
+    $('wait-text').hidden = host; $('wait-text').textContent = room.match ? 'Phòng đang chơi dở. Bạn sẽ vào từ ván sau.' : me.ready ? `Chờ ${boss} bắt đầu…` : `${boss} chọn màn, bạn bấm Sẵn sàng.`
+  }
+  let target = '', choosing = false
+  /** Lời xin vào lại của người từng bị mời ra; hiện ở mọi màn hình của Trưởng phòng, kể cả giữa ván. */
+  function drawAsks() {
+    const box = $('asks'), list = room?.asks ?? [], look = JSON.stringify(list)
+    box.hidden = !list.length
+    if (box.dataset.look === look) return
+    box.dataset.look = look
+    box.replaceChildren(...list.map((a) => {
+      const li = document.createElement('li'), text = document.createElement('span'); text.textContent = `${a.name} xin vào lại phòng`; li.append(text)
+      for (const [label, yes] of [['Cho vào', true], ['Không', false]] as const) {
+        const b = document.createElement('button'); b.textContent = label; if (yes) b.className = 'main'
+        b.onclick = async () => { const r = await call('room:answer', { id: a.id, yes }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? '') }
+        li.append(b)
+      }
       return li
     }))
-    const slow = room.players.filter((p) => p.present && p.done === room!.done.length), ahead = room.players.some((p) => p.present && p.done > room!.done.length)
-    // Tiến trình cả đội tính theo người mới nhất, nên nói rõ là đang theo ai.
-    $('level-progress').textContent = `${progressText(room.done)}${ahead && slow.length ? `, tính theo ${slow.map((p) => p.name).join(' và ')}` : ''}`
-    const strip = $('level-row'), look = `${room.levelId} ${host} ${!!room.match} ${room.done.length} ${room.open.length}`
-    if (strip.dataset.look !== look) { strip.dataset.look = look; const was = strip.scrollLeft; strip.replaceChildren(...levelCards({
-      ids: Object.keys(levels) as LevelId[], done: room.done, open: (id) => room!.open.includes(id), picked: room.levelId, name: (id) => app.levelName[id], thumb: app.thumb, frozen: !host || !!room.match, go: 'Tới lượt',
-      pick: async (levelId) => { const r = await call('room:level', { levelId }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? '') } })); strip.scrollLeft = was; strip.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
-    const start = $<HTMLButtonElement>('start-btn')
-    start.hidden = !host; start.disabled = here < 2 || !!room.match; start.textContent = here < 2 ? 'Cần thêm 1 người' : `Bắt đầu ${CAMPAIGN.includes(room.levelId) ? `màn ${CAMPAIGN.indexOf(room.levelId) + 1}` : 'Sân tập'} với ${here} người`
-    $('wait-text').hidden = host; $('wait-text').textContent = room.match ? 'Phòng đang chơi dở. Bạn sẽ vào từ ván sau.' : `Chờ ${room.players.find((p) => p.id === room!.hostId)?.name} bắt đầu…`
   }
   const POOL = { fire: 'lửa', water: 'nước', acid: 'axít' }
   let shownResult = 0, readyFor = '', built = 0, tooOld = false
@@ -222,13 +263,13 @@ export function startOnline(app: App) {
     $('win').hidden = match.phase !== 'results'
     if (match.phase === 'results') {
       app.closeMenu(); $('match').hidden = true
-      if (shownResult !== match.n) { shownResult = match.n; app.winTitle(match.levelId); $('win-text').replaceChildren(...app.summary(match.result!)) }
+      if (shownResult !== match.n) { shownResult = match.n; app.winTitle(match.levelId, !r.players.find((p) => p.id === r.you)!.guest); $('win-text').replaceChildren(...app.summary(match.result!)) }
       const here = r.players.filter((p) => p.present).length
-      const again = $<HTMLButtonElement>('win-btn'); again.textContent = here < 2 ? 'Cần thêm 1 người' : 'Chơi lại, đổi vai'; again.disabled = here < 2
+      const again = $<HTMLButtonElement>('win-btn'); again.textContent = here < 2 ? 'Cần thêm 1 người' : 'Chơi lại, đổi vai'; again.disabled = here < 2 || !r.open.includes(r.levelId)
       // Ai trong đội cũng có nút này; server chỉ chuyển màn khi tất cả đã bấm.
       const next = $<HTMLButtonElement>('win-next'), agreed = r.agree.includes(r.you), names = (l: typeof r.players) => l.map((p) => p.name).join(' và ')
       const others = r.players.filter((p) => match.roles[p.id] && p.id !== r.you), gone = others.filter((p) => !p.present), left = others.filter((p) => !r.agree.includes(p.id)), ready = others.filter((p) => r.agree.includes(p.id))
-      next.hidden = !nextLevel[match.levelId]; next.disabled = agreed || here < 2; next.textContent = agreed ? 'BẠN ĐÃ ĐỒNG Ý' : 'MÀN TIẾP THEO'; again.classList.toggle('main', next.hidden)
+      next.hidden = !nextLevel[match.levelId] || !r.open.includes(nextLevel[match.levelId]!); next.disabled = agreed || here < 2; next.textContent = agreed ? 'BẠN ĐÃ ĐỒNG Ý' : 'MÀN TIẾP THEO'; again.classList.toggle('main', next.hidden)
       again.hidden = $('win-lobby').hidden = !host
       $('win-wait').hidden = false
       $('win-wait').textContent = here < 2 ? 'Cần ít nhất 2 người để chơi tiếp.' : gone.length ? `Đang chờ ${names(gone)} quay lại…` : next.hidden ? (host ? '' : `Chờ ${r.players.find((p) => p.id === r.hostId)?.name} chọn ván tiếp theo…`)
@@ -257,6 +298,17 @@ export function startOnline(app: App) {
   $('win-lobby').onclick = () => void call('room:stop')
   $('vote-btn').onclick = () => { void call('game:restart'); app.closeMenu() }
   $('start-btn').onclick = async () => { say('lobby-msg', ''); const r = await call('room:start'); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? ERROR.offline!) }
+  $('ready-btn').onclick = async () => { if (!room) return; const r = await call('room:ready', { ready: !room.players.find((p) => p.id === room!.you)?.ready, levelId: room.levelId }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? ERROR.offline!) }
+  $('pick-btn').onclick = () => {
+    if (!room) return
+    const { open, done, levelId } = room; choosing = true
+    app.chooseLevel({ done, open: (id) => open.includes(id), picked: levelId, go: 'Tới lượt', pick: async (id) => {
+      choosing = false; app.chooseLevel(null); say('lobby-msg', '')
+      const r = await call('room:level', { levelId: id }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? ERROR.offline!)
+    } })
+  }
+  $('confirm-no').onclick = () => { target = ''; $('confirm').hidden = true }
+  $('confirm-yes').onclick = async () => { const id = target; target = ''; $('confirm').hidden = true; if (id) { const r = await call('room:kick', { id }); if (!r.ok) say('lobby-msg', ERROR[r.error!] ?? ERROR.offline!) } }
   $('stop-btn').onclick = $('net-stop').onclick = () => void call('room:stop')
   $('retry-btn').onclick = () => { socket.disconnect().connect() }
   for (const id of ['leave-btn', 'match-leave']) $(id).onclick = async () => {
@@ -293,3 +345,4 @@ export function startOnline(app: App) {
   return { socket, get room() { return room }, get link() { return link }, get rtt() { return rtt } }
 }
 const WAKING = 'Đang đánh thức máy chủ, có thể mất khoảng một phút…'
+const KICKED = 'Bạn đã bị Trưởng phòng mời ra khỏi phòng.'

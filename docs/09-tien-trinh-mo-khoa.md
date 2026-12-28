@@ -3,11 +3,11 @@
 ## Luật
 
 - Thứ tự màn là thứ tự trong `levels` (`packages/levels/index.ts`). Màn 1 luôn mở; màn khác mở khi màn ngay trước đã xong. Màn đã xong chơi lại được. Sân tập luôn mở và không tính vào tiến trình.
-- Cả đội chỉ chơi được màn mà **mọi người có mặt đều đã mở**. Bạn mới vào thì đội lùi về màn của bạn đó, phòng chờ ghi rõ đang tính theo ai.
+- Khi chơi cùng bạn, màn được chọn theo tiến trình của **Trưởng phòng** (xem [10](10-quyen-truong-phong.md)). Bạn chưa mở màn đó vẫn chơi cùng được, nhưng thắng không tính vào tiến trình của bạn đó.
 - Thắng là do server thấy, ghi cho cả đội cùng lúc.
 - **MÀN TIẾP THEO**: mỗi người bấm một lần, server chỉ chuyển khi cả đội vừa thắng đều bấm và đều có mặt. Ai giữ nhân vật nấy; vai trong puzzle (`$a`, `$b`, `$c`) vẫn xoay. "Chơi lại, đổi vai" và bắt đầu từ phòng chờ thì chia vai mới như trước.
 - Có người rớt mạng ở màn kết quả: đội chờ; họ quay lại thì chỗ và lời đồng ý vẫn còn. Quá 3 phút thì mất ghế, những người còn lại đi tiếp được nếu đủ 2 người.
-- Người mới vào giữa ván mà chưa mở màn kế thì ngồi chờ tới khi cả đội về phòng chờ.
+- Người mới vào giữa ván thì ngồi chờ, tới ván sau mới vào.
 
 ## Mã nguồn
 

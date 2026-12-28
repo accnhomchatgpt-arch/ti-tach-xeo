@@ -15,7 +15,7 @@ async function seat(levelId, names) {
   await team[0].page.click('#create-btn'); await team[0].wait(() => online.room); const { code } = await team[0].room()
   for (const p of team.slice(1)) { await p.page.fill('#code-box', code); await p.page.click('#join-btn'); await p.wait(() => online.room) }
   if (levelId !== 'temple') await team[0].page.evaluate((id) => online.socket.emitWithAck('room:level', { levelId: id }), levelId)
-  await team[0].page.click('#start-btn'); await everyone(team, () => online.link && !online.link.halted && document.querySelector('#match').hidden)
+  await team[0].start(...team.slice(1)); await everyone(team, () => online.link && !online.link.halted && document.querySelector('#match').hidden)
   const { match } = await team[0].room(), room = server.hub.rooms.get(code), roles = await Promise.all(team.map((p) => p.role()))
   return { team, match, room, roles }
 }

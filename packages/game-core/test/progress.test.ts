@@ -1,5 +1,5 @@
 import { levels, nextLevel, type LevelId } from '@trio/levels'
-import { CAMPAIGN, current, finish, isOpen, numberOf, shared, tidy } from '@trio/levels/progress.ts'
+import { CAMPAIGN, current, finish, isOpen, numberOf, tidy } from '@trio/levels/progress.ts'
 import { expect, it } from 'vitest'
 
 it('thứ tự màn: liền nhau, không thiếu màn nào, Sân tập đứng ngoài', () => {
@@ -17,7 +17,7 @@ it('đi từng màn: luôn chỉ mở thêm đúng một màn', () => {
 })
 it('dữ liệu rác bị lọc; đội tính theo phần chung', () => {
   for (const raw of [null, 5, 'temple', {}, ['x', '__proto__', 'constructor']]) expect(tidy(raw)).toEqual([])
-  expect(isOpen([], 'constructor' as LevelId)).toBe(false); expect(shared([CAMPAIGN.slice(0, 5), CAMPAIGN.slice(0, 2)])).toEqual(CAMPAIGN.slice(0, 2))
+  expect(isOpen([], 'constructor' as LevelId)).toBe(false)
 })
 it('sau này chen màn mới vào giữa: màn đã xong vẫn chơi lại được, màn mới thành màn đang tới lượt', () => {
   const done = CAMPAIGN.slice(0, 6).filter((_, i) => i !== 3); expect(current(done)).toBe(CAMPAIGN[3]); expect(isOpen(done, CAMPAIGN[5]!)).toBe(true); expect(isOpen(done, CAMPAIGN[6]!)).toBe(true); expect(isOpen(done, CAMPAIGN[7]!)).toBe(false)

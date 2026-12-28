@@ -8,7 +8,7 @@ import { Controls } from './input.ts'
 import { computeLayout, type Rect } from './layout.ts'
 import { GameScene, T } from './scene.ts'
 import { ACTIONS, assignKey, DEFAULT_KEYS, keyHint, keyName, loadKeys, loadSettings, OPTIONS, saveKeys, saveSettings, VOLUME, type Action, type Settings } from './settings.ts'
-import { CAMPAIGN, current, finishSolo, isOpen, levelCards, progressText, soloDone, teamDone } from './progress.ts'
+import { CAMPAIGN, current, finishSolo, isOpen, levelCards, progressText, soloDone, teamDone, type CardOptions } from './progress.ts'
 import { Sound } from './sound.ts'
 import { drawVista, levelThumb, TrioStage } from './vista.ts'
 
@@ -126,10 +126,10 @@ const scene: GameScene = new GameScene(levels[levelId], {
 })
 
 /** Tiêu đề và dòng mở khóa ở màn kết quả, dùng cho cả chơi một mình lẫn chơi mạng. */
-function winTitle(id: LevelId) {
+function winTitle(id: LevelId, counted = true) {
   const i = CAMPAIGN.indexOf(id), next = nextLevel[id]
   $('win-title').textContent = i < 0 ? 'Cả đội đã thoát!' : `Hoàn thành màn ${i + 1}!`
-  $('win-open').hidden = i < 0; $('win-open').textContent = next ? `Đã mở khóa màn ${CAMPAIGN.indexOf(next) + 1}: ${levels[next].name}` : `Tuyệt vời! Cả đội đã tới màn cuối cùng.`
+  $('win-open').hidden = i < 0; $('win-open').textContent = !counted ? 'Bạn chưa mở màn này nên lần thắng này không tính vào tiến trình của bạn.' : next ? `Đã mở khóa màn ${CAMPAIGN.indexOf(next) + 1}: ${levels[next].name}` : `Tuyệt vời! Cả đội đã tới màn cuối cùng.`
 }
 
 function begin(roles: Role[] = scene.roles) {
@@ -221,14 +221,17 @@ const hint = (open: boolean) => {
   $('hint-list').replaceChildren(...steps.map((t) => { const li = document.createElement('li'); li.textContent = t.replace(/\{(\w)\}/g, (_, k: string) => who[k]!); return li }))
   $('hint').hidden = !open; $('menu').hidden = open; refreshPause()
 }
-/** Bảng chọn màn khi chơi một mình. */
+/** Bảng chọn màn: theo tiến trình của mình khi chơi một mình, theo dữ liệu server gửi khi là Trưởng phòng. */
+const fillLevels = (o: Pick<CardOptions, 'done' | 'open' | 'picked' | 'go' | 'pick'>) => {
+  $('levels-progress').textContent = progressText(o.done)
+  $('levels-grid').replaceChildren(...levelCards({ ...o, ids: ORDER, name: (id) => LEVEL_NAME[id], thumb: levelThumb }))
+}
 const showLevels = (open: boolean) => {
-  if (open) {
+  if (open && view === 'solo') {
     const done = soloDone(), can = (id: LevelId) => OPEN_ALL || isOpen(done, id)
-    $('levels-progress').textContent = progressText(done)
-    $('levels-grid').replaceChildren(...levelCards({ ids: ORDER, done, open: can, picked: levelId, name: (id) => LEVEL_NAME[id], thumb: levelThumb, go: 'Bắt đầu', pick: (id) => { if (can(id)) { showLevels(false); openMenu(false); pickLevel(id) } } }))
+    fillLevels({ done, open: can, picked: levelId, go: 'Bắt đầu', pick: (id) => { if (can(id)) { showLevels(false); openMenu(false); pickLevel(id) } } })
   }
-  $('levels').hidden = !open; $('menu').hidden = open; refreshPause()
+  $('levels').hidden = !open; $('menu').hidden = open || view !== 'solo'; refreshPause()
   if (open) ($('levels-grid').querySelector('[aria-pressed=true]') ?? $('levels-close')).scrollIntoView({ block: 'center' })
 }
 $('levels-close').onclick = () => showLevels(false)
@@ -326,6 +329,7 @@ if (!OFFLINE) {
   void import('./online.ts').then(({ startOnline }) => {
     const online = startOnline({ name: NAME, levelName: LEVEL_NAME, portrait: figure, show, openMatch: openTeam, summary, winTitle, cue: (c) => sound.cue(c), thumb: (id) => levelThumb(id),
       get map() { return scene.map },
+      chooseLevel(o) { if (o) { fillLevels(o); showLevels(true) } else if (!$('levels').hidden) showLevels(false) },
       setLink(link, who) { scene.link = link; scene.names = names = who; refreshPause() },
       refresh: refreshPause, closeMenu: () => { for (const id of SHEETS) $(id).hidden = true; refreshPause() },
       onBusy(fn) { onBusy = fn }, onAgain(fn) { onAgain = fn } })

@@ -44,5 +44,9 @@ export async function person(port, name, viewport, { delay = 0, jitter = 0, inje
     room: () => page.evaluate(() => online.room), role: () => page.evaluate(() => online.room?.match?.roles[online.room.you]),
     wait: (f, arg) => page.waitForFunction(f, arg, { timeout: 20000 }), /** Chơi một mình: mở bảng chọn màn từ menu tạm dừng rồi bấm vào thẻ. */
     async choose(id) { await page.click('#pause-btn'); await page.click('#options button'); await page.click(`#levels-grid [data-level="${id}"]`) },
+    /** Trưởng phòng chọn màn ở phòng chờ. */
+    async pick(id) { await page.click('#pick-btn'); await page.click(`#levels-grid [data-level="${id}"]`); await page.waitForFunction((id) => online.room.levelId === id, id) },
+    /** Bạn trong đội bấm Sẵn sàng, rồi Trưởng phòng bấm Bắt đầu. */
+    async start(...others) { for (const o of others) await o.page.click('#ready-btn[aria-pressed=false]'); await page.click('#start-btn:enabled') },
     shot: (n) => page.screenshot({ path: `${out}/${n}.png` }) }
 }
