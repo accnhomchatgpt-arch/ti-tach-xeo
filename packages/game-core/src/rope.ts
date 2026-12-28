@@ -131,23 +131,23 @@ export function pullRopes(map: LevelMap, s: GameState, before: P[], tug: Tug): v
       if (pa && reel(a, na, pa, tug) < Math.min(pa, C.ROPE_CAP) * 0.2) stuck[i] = true
       if (pb && reel(b, nb, pb, tug) < Math.min(pb, C.ROPE_CAP) * 0.2) stuck[i + 1] = true
       settle(a, na, b, nb); settle(b, nb, a, na)
-      for (const [p, n, k] of [[a, na, i], [b, nb, i + 1]] as const) if (!p.grounded && !p.climbing && n.y < -0.2) hung[k] = true
+      for (const [p, n, k] of [[a, na, i], [b, nb, i + 1]] as const) if (!p.grounded && !p.climbing && !p.grip && n.y < -0.2) hung[k] = true
     }
     if (loose) break
   }
   // Dây giữ lại bao nhiêu thì tốc độ rơi cũng chỉ còn bấy nhiêu, nếu không sẽ rung khi treo yên.
   team.forEach((p, i) => { if (hung[i] && p.vy > 0) p.vy = Math.min(p.vy, Math.max(0, (p.y - before[i]!.y) / C.DT)) })
-  team.forEach((p, i) => { if (p.grounded || p.climbing) p.hang = 0; else if (p.hang !== 2) p.hang = hung[i] ? 1 : p.hang && nearTaut(map, s, i) ? 1 : 0 })
+  team.forEach((p, i) => { if (p.grounded || p.climbing || p.grip) p.hang = 0; else if (p.hang !== 2) p.hang = hung[i] ? 1 : p.hang && nearTaut(map, s, i) ? 1 : 0 })
   // Bạn ở trên đang ghì thì chỉ cần giữ nhảy là bám được dây, kể cả khi dây còn chùng.
-  team.forEach((p, i) => { if (!p.hang && !p.grounded && !p.climbing && !p.dead && p.jumpHeld && p.vy >= 0 && [team[i - 1], team[i + 1]].some((q) => q && q.brace && !q.dead && q.y < p.y - 1 && ropePath(map, waist(p), waist(q), L * 1.8))) p.hang = 2 })
+  team.forEach((p, i) => { if (!p.hang && !p.grounded && !p.climbing && !p.grip && !p.dead && p.jumpHeld && p.vy >= 0 && [team[i - 1], team[i + 1]].some((q) => q && q.brace && !q.dead && q.y < p.y - 1 && ropePath(map, waist(p), waist(q), L * 1.8))) p.hang = 2 })
 }
 
 /** Dây căng thì người đang ở trên không không bay tiếp ra xa được; vận tốc theo phương ngang của dây vẫn giữ để đung đưa. */
 function settle(p: PlayerState, n: P, other: PlayerState, m: P): void {
-  if (p.grounded || p.climbing) return
+  if (p.grounded || p.climbing || p.grip) return
   const out = -(p.vx * n.x + p.vy * n.y)
   // Bạn đứng vững thì chặn hẳn, bạn không ghì thì bị kéo lê theo, cả hai đang bay thì chia đôi.
-  const free = !other.grounded && !other.climbing, allow = free ? (out + (other.vx * m.x + other.vy * m.y)) / 2 : other.brace || other.climbing ? 0 : C.BRACE_LOAD
+  const free = !other.grounded && !other.climbing && !other.grip, allow = free ? (out + (other.vx * m.x + other.vy * m.y)) / 2 : other.brace || other.climbing ? 0 : C.BRACE_LOAD
   if (out > Math.max(0, allow)) { const cut = out - Math.max(0, allow); p.vx += n.x * cut; p.vy += n.y * cut }
 }
 const nearTaut = (map: LevelMap, s: GameState, i: number) => ropeLinks(map, s).some((l) => (l.a === i || l.b === i) && l.length > map.rope! - 0.25)
@@ -158,7 +158,7 @@ export function climbRope(map: LevelMap, s: GameState, p: PlayerState, tug: Tug)
   let way: { path: (P | Corner)[]; mate: PlayerState; up: number } | null = null
   for (const k of [me - 1, me + 1]) {
     const mate = s.players[k]
-    if (!mate || mate.dead || !(mate.grounded || mate.climbing || mate.hang)) continue
+    if (!mate || mate.dead || !(mate.grounded || mate.climbing || mate.hang || mate.grip)) continue
     const path = ropePath(map, waist(p), waist(mate), map.rope! * 1.8)
     if (path && (!way || mate.y < way.up)) way = { path, mate, up: mate.y }
   }

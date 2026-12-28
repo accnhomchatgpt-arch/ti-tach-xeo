@@ -15,7 +15,7 @@ export function validateMap(map: LevelMap): string[] {
   if (map.spawns.length < 3) errors.push('Cần đủ 3 vị trí xuất phát')
   for (const role of ROLES)
     if (map.exits.filter((e) => e.role === role).length !== 1) errors.push(`Cần đúng 1 cửa thoát cho ${role}`)
-  const standing = { spawns: map.spawns, exits: map.exits, sensors: Object.values(map.sensors).filter((s) => s.kind !== 'eye'), crates: map.crates }
+  const standing = { spawns: map.spawns, exits: map.exits, sensors: Object.values(map.sensors).filter((s) => s.kind !== 'eye' && s.kind !== 'zone'), crates: map.crates }
   for (const [kind, list] of Object.entries(standing))
     list.forEach((p, i) => {
       if (map.tiles[p.y]?.[Math.floor(p.x)] !== '#') errors.push(`${kind}[${i}] không đứng trên nền đất`)
@@ -27,7 +27,7 @@ export function validateMap(map: LevelMap): string[] {
   const walk = (e: Expr, where: string): void => {
     if ('all' in e) return e.all.forEach((x) => walk(x, where))
     if ('any' in e) return e.any.forEach((x) => walk(x, where))
-    if ('held' in e && (!(known('plate')(e.held) || known('eye')(e.held)) || (e.by && !ROLES.includes(e.by as never) && !(e.by === 'crate' && map.sensors[e.held]?.crates)))) errors.push(`${where}: không có nút "${e.held}" hoặc nhân vật "${e.by}"`)
+    if ('held' in e && (!(known('plate')(e.held) || known('eye')(e.held) || known('zone')(e.held)) || (e.by && !ROLES.includes(e.by as never) && !(e.by === 'crate' && map.sensors[e.held]?.crates)))) errors.push(`${where}: không có nút "${e.held}" hoặc nhân vật "${e.by}"`)
     if ('not' in e) return walk(e.not, where)
     if ('aboard' in e && map.barriers[e.aboard]?.kind !== 'mover') errors.push(`${where}: không có nền di chuyển "${e.aboard}"`)
     if ('clock' in e && !(e.on > 0 && e.on < e.clock)) errors.push(`${where}: nhịp cần 0 < on < clock`)
@@ -49,6 +49,11 @@ export function validateMap(map: LevelMap): string[] {
     if (map.tiles[f.y]?.[Math.floor(f.x)] !== '#' || map.tiles[f.y - 1]?.[Math.floor(f.x)] === '#') errors.push(`Cờ ${i} không đứng trên nền đất`) })
   for (const [id, b] of Object.entries(map.barriers)) if ((b.kind === 'light' || b.kind === 'mirror') && map.tiles[b.y]?.[b.x] !== '.' && map.tiles[b.y]?.[b.x] !== 'H') errors.push(`${id} nằm trong đất`)
   for (const [id, s] of Object.entries(map.sensors)) if (s.kind === 'eye' && map.tiles[s.y - 1]?.[Math.floor(s.x)] === '#') errors.push(`${id} nằm trong đất`)
+  for (const [id, b] of Object.entries(map.barriers)) {
+    if ((b.kind === 'spring' || b.kind === 'ice') && Array.from({ length: b.w }, (_, i) => map.tiles[b.y]?.[b.x + i]).some((c) => c !== '#')) errors.push(`${id} không nằm trên nền đất`)
+    if (b.kind === 'ring' && map.tiles[Math.floor(b.y)]?.[Math.floor(b.x)] !== '.') errors.push(`${id} nằm trong đất`)
+  }
+  if (map.toss && !map.stack) errors.push('Ném đồng đội cần stack')
   if (map.areas) {
     if (!map.view) errors.push('Màn có khu thì cần view')
     for (const [i, a] of map.areas.entries()) if (map.view && (a.w > map.view.w || a.h > map.view.h)) errors.push(`Khu ${i} lớn hơn khung nhìn`)

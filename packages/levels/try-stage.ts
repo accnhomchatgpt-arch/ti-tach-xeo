@@ -40,7 +40,8 @@ for (const [n, from] of starts.entries()) {
       for (const r of team) if (!keys[r] || rnd() < 1 / 35) { const d = rnd(); keys[r] = { left: d < 0.42, right: d >= 0.42 && d < 0.9, jump: rnd() < 0.45, down: rnd() < 0.15 } }
       step(map, s, keys)
     }
-    for (let i = 0; i < 90 || !(s.phase === 'PLAYING' || s.phase === 'LEVEL_READY'); i++) step(map, s, {})
+    // Thả tay cho yên, chờ cả người còn đang rơi.
+    for (let i = 0; i < 90 || !(s.phase === 'PLAYING' || s.phase === 'LEVEL_READY') || (i < 400 && s.players.some((p) => !p.grounded && p.vy > 3)); i++) step(map, s, {})
     const spot = new Script(map, team, s).where()
     if (s.flag >= n) { fine++; continue }
     let why = ''

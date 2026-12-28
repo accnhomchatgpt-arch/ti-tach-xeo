@@ -2,7 +2,7 @@ import { ROLES, type GameState, type Input, type Role } from '@trio/game-core'
 import type { LevelId } from '@trio/levels'
 
 /** Tăng khi đổi tin nhắn mạng. Bản game cũ sẽ được nhắc tải lại trang. */
-export const PROTOCOL = 5
+export const PROTOCOL = 6
 export const MAX_PLAYERS = 3
 export const NAME_LENGTH = 12
 /** Không có 0/O, 1/I/L để đọc cho nhau nghe không nhầm. */

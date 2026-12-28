@@ -32,12 +32,19 @@ export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer' | 'pulse'
 /**
  * plate: nút giẫm. lever: cần gạt một lần; có `flip` thì mỗi lần bước tới là đổi chiều.
  * eye: mắt thần, coi như "được giữ" khi có ánh sáng chiếu vào ô của nó.
+ * zone: vùng vô hình rộng `w`, cao `h` (góc trên trái ở x, y), có người bước vào là biết.
  */
-export interface Sensor { kind: 'plate' | 'lever' | 'eye'; x: number; y: number; flip?: boolean; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
+export interface Sensor { kind: 'plate' | 'lever' | 'eye' | 'zone'; x: number; y: number; w?: number; h?: number; flip?: boolean; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
 export type Barrier =
-  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number; /** Cầu có sẵn, giẫm vào thì một lát sau biến mất rồi hiện lại. */ crumble?: boolean }
+  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number; /** Lúc vào màn đã mở (cửa) hoặc đã có (cầu) sẵn. */ ready?: boolean; /** Cầu có sẵn, giẫm vào thì một lát sau biến mất rồi hiện lại. */ crumble?: boolean; /** Trông như đất thật nhưng giẫm vào là sập gần như ngay (hoặc sập khi luật cùng tên tắt). */ fake?: boolean }
+  /** Bệ bật trên mặt đất: chạm vào là bay lên `up` ô, và bay ngang `side` ô mỗi giây. Có luật cùng tên thì chỉ bật khi luật đúng. */
+  | { kind: 'spring'; x: number; y: number; w: number; up: number; side?: number }
+  /** Mặt đất đóng băng: khó chạy đà, khó dừng. */
+  | { kind: 'ice'; x: number; y: number; w: number }
+  /** Vòng để bám khi ở trên không, tâm (x, y). `loose`: bám một lúc là rơi, lát sau có lại. */
+  | { kind: 'ring'; x: number; y: number; loose?: boolean }
   /** Nền đứng được từ phía trên. Có `loop` thì chạy qua lại, không thì chạy tới `to` khi có tín hiệu và quay về khi mất. */
-  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean; /** Đĩa cân: các đĩa cùng tên nối với nhau, bên nặng hơn đi về phía `to`. */ scale?: string; /** Quả cân đặt sẵn trên đĩa. */ weight?: number; /** Ghế xích đu theo cung tròn quanh trục (x, y), lệch tối đa `span` radian; bình thường đu giữa `lo` và `hi`, có tín hiệu `<tên>.hook` thì về hẳn đầu 0. */ swing?: { x: number; y: number; len: number; span: number; lo: number; hi: number; seconds: number } }
+  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean; /** Đĩa cân: các đĩa cùng tên nối với nhau, bên nặng hơn đi về phía `to`. */ scale?: string; /** Quả cân đặt sẵn trên đĩa. */ weight?: number; /** Ghế xích đu theo cung tròn quanh trục (x, y), lệch tối đa `span` radian; bình thường đu giữa `lo` và `hi`, có tín hiệu `<tên>.hook` thì về hẳn đầu 0. */ /** Buồng của bánh xe quay quanh (x, y), bán kính `r`; `turn` giây một vòng (âm là quay ngược), bắt đầu ở phần `from` của vòng, 0 là đỉnh. */ orbit?: { x: number; y: number; r: number; turn: number; from: number }; swing?: { x: number; y: number; len: number; span: number; lo: number; hi: number; seconds: number } }
   /** Dốc cố định: mặt dốc đi từ (x, y) tới (x + w, y - rise). Đứng được từ phía trên. */
   | { kind: 'ramp'; x: number; y: number; w: number; rise: number }
   /** Nguồn sáng ở giữa ô (x, y). Ánh sáng chiếu qua người, bị chặn bởi đất, cửa đóng và hộp. */
@@ -45,7 +52,7 @@ export type Barrier =
   /** Gương trong ô (x, y), nghiêng theo `at`; có tín hiệu cùng tên thì xoay sang hướng kia. `idle`: chưa có tín hiệu thì ánh sáng đi thẳng qua. */
   | { kind: 'mirror'; x: number; y: number; at: '/' | '\\'; idle?: boolean }
   /** Cầu bập bênh quanh trụ giữa; mỗi đầu lên xuống tối đa `drop` ô. Có tín hiệu cùng tên thì cầu bị khóa ngang. */
-  | { kind: 'seesaw'; x: number; y: number; w: number; drop: number }
+  | { kind: 'seesaw'; x: number; y: number; w: number; drop: number; /** Có người nhảy xuống một đầu thì bắn người đứng đầu kia lên chừng này ô. */ launch?: number }
   /**
    * Tia bắn từ mép vùng theo hướng `dir`, tới khi gặp đất, cửa đóng, hộp hoặc nhân vật cùng nguyên tố (người đó chắn cho bạn đứng sau).
    * Không có `element` thì nguy hiểm với mọi người. Tia luôn bật; có tín hiệu cùng tên thì tắt.
@@ -66,7 +73,7 @@ export interface LevelMap {
   sensors: Record<string, Sensor>
   barriers: Record<string, Barrier>
   crates: CrateSpot[]
-  /** Bảng chữ treo trong màn, chỉ để đọc. Có tín hiệu cùng tên thì chỉ hiện khi tín hiệu bật. */
+  /** Bảng chữ treo trong màn, chỉ để đọc. */
   boards?: Record<string, { x: number; y: number; mark?: string }>
   signals: Signal[]
   /** Đứng được lên đầu nhau. Người đang cõng thì không nhảy được. */
@@ -78,8 +85,13 @@ export interface LevelMap {
   view?: { w: number; h: number }
   /** Cờ lưu của cả đội, theo thứ tự. Sáng khi cả đội cùng đứng gần; có người gặp nạn thì cả đội về cờ gần nhất. */
   flags?: { x: number; y: number; /** Chỉ sáng được khi điều kiện này đúng. */ when?: Expr }[]
-  /** Khói dâng từ hàng `from` lên hàng `to`, `speed` ô mỗi giây, bắt đầu khi điều kiện đúng. Chạm khói là gặp nạn. */
-  fog?: { when: Expr; from: number; to: number; speed: number }
+  /** Ném được người đang đứng trên đầu mình (cần `stack`). */
+  toss?: boolean
+  /**
+   * Khói dâng từ hàng `from` lên hàng `to`, `speed` ô mỗi giây, bắt đầu khi điều kiện đúng. Chạm khói là gặp nạn.
+   * Có `chase` thì là vật đuổi theo chiều ngang, từ cột `from` tới cột `to`, chỉ trong các hàng từ `top` tới `bottom`.
+   */
+  fog?: { when: Expr; from: number; to: number; speed: number; chase?: { look: 'snow' | 'spikes'; top: number; bottom: number } }
   /** Khi điều kiện đúng lần đầu, cả đội có `seconds` giây để thoát; hết giờ thì làm lại màn. */
   escape?: { when: Expr; seconds: number }
 }
@@ -114,6 +126,10 @@ export interface PlayerState {
   hang: 0 | 1 | 2
   /** Đang ghì chân để giữ dây. */
   brace: boolean
+  /** Tên vòng đang bám, rỗng là không bám. */
+  grip: string
+  /** Đang bay theo đà vì bị ném hoặc bị bệ bật hất đi. */
+  flung: boolean
   dead: boolean
   atExit: boolean
 }
@@ -163,7 +179,7 @@ export interface GameState {
 }
 
 export type GameEvent =
-  | { type: 'jump' | 'land'; role: Role; x: number; y: number }
+  | { type: 'jump' | 'land' | 'spring' | 'toss' | 'grip'; role: Role; x: number; y: number }
   | { type: 'death'; role: Role; x: number; y: number; cause: DeathCause }
   | { type: 'gem'; role: Role; x: number; y: number; gem: number }
   | { type: 'phase'; phase: LevelPhase }

@@ -62,6 +62,24 @@ export const SWING_ACCEL = 11
 export const SWING_MAX = 10
 /** Mỗi nhịp dây không dịch một người quá chừng này ô, nên không bao giờ xuyên đất. */
 export const ROPE_CAP = 0.3
+// ---------- Vận động ----------
+/** Ném đồng đội đang đứng trên đầu: độ cao (ô, tính từ đầu người ném) và tốc độ ngang. */
+export const TOSS_UP = 5
+export const TOSS_SIDE = 7
+/** Bập bênh bắn người hơi chếch ra ngoài. */
+export const SEESAW_SIDE = 5
+/** Đang bay vì bị ném hay bị bệ bật hất thì lái yếu hơn, và không bấm gì thì cứ bay theo đà. */
+export const FLING_ACCEL = 12
+export const ICE_ACCEL = 9
+/** Với tay tới vòng bám được trong khoảng này; vòng lỏng giữ được chừng này nhịp rồi rơi. */
+export const RING_REACH = 0.75
+/** Phóng khỏi vòng: lên hơn 1 ô, bay ngang chừng 3 ô thì về đúng độ cao cũ. */
+export const RING_JUMP = 9.4
+export const RING_HOLD = 180
+/** Sàn giả sập nhanh hơn nền gỗ. */
+export const FAKE_HOLD = 14
+/** Cờ sáng thì thứ đuổi theo lùi lại sau cờ ít nhất chừng này ô. */
+export const CHASE_RELIEF = 18
 /** Khoảng cách tới cờ để được tính là đã tới. */
 export const FLAG_REACH = 3
 /** Cờ sáng thì khói lùi xuống dưới cờ ít nhất chừng này ô. */

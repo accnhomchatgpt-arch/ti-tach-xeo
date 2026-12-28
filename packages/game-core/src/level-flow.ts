@@ -1,4 +1,4 @@
-import { DIED_TICKS, FLAG_REACH, FOG_RELIEF, RESETTING_TICKS } from './constants.ts'
+import { CHASE_RELIEF, DIED_TICKS, FLAG_REACH, FOG_RELIEF, RESETTING_TICKS } from './constants.ts'
 import { createPuzzle, evaluate } from './puzzle.ts'
 import { simulate, type Inputs } from './step.ts'
 import type { GameEvent, GameState, LevelMap, LevelPhase, Role } from './types.ts'
@@ -15,7 +15,7 @@ export function createState(map: LevelMap, roles: readonly Role[]): GameState {
       if (!s) throw new Error('Thiếu vị trí xuất phát')
       return {
         role, x: s.x, y: s.y, vx: 0, vy: 0, facing: 1, grounded: true, climbing: false,
-        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, dead: false, atExit: false,
+        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, grip: '', flung: false, dead: false, atExit: false,
       }
     }),
     gems: map.gems.map(() => false),
@@ -48,10 +48,14 @@ function raiseFlag(map: LevelMap, state: GameState, events: GameEvent[]): void {
   const n = map.flags!.findLastIndex((f) => (!f.when || evaluate(f.when, map, state)) && state.players.every((p) => p.grounded && !p.dead && Math.abs(p.x - f.x) < FLAG_REACH && Math.abs(p.y - f.y) < 1.1))
   if (n <= state.flag) return
   state.flag = n
-  if (state.fog !== null) state.fog = Math.max(state.fog, map.flags![n]!.y + FOG_RELIEF)
+  if (state.fog !== null && map.fog) {
+    const f = map.flags![n]!
+    if (!map.fog.chase) state.fog = Math.max(state.fog, f.y + FOG_RELIEF)
+    else state.fog = map.fog.to > map.fog.from ? Math.min(state.fog, f.x - CHASE_RELIEF) : Math.max(state.fog, f.x + CHASE_RELIEF)
+  }
   const saved = cloneState(state)
   saved.saved = null
-  for (const p of saved.players) Object.assign(p, { vx: 0, vy: 0, jumpBuffer: 0, coyote: 0, brace: false, hang: 0 })
+  for (const p of saved.players) Object.assign(p, { vx: 0, vy: 0, jumpBuffer: 0, coyote: 0, brace: false, hang: 0, grip: '', flung: false })
   state.saved = saved
   events.push({ type: 'flag', flag: n })
 }

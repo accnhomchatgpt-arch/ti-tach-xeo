@@ -49,6 +49,9 @@ export class Synth {
         const f = base[e.role] * (0.96 + Math.random() * 0.1)
         this.tone(f, f * 2.1, 0.13, 'triangle', 0.22 * vol); this.tone(f * 2, f * 3.2, 0.07, 'sine', 0.09 * vol, 0.03); this.hiss(600, 1500, 0.06, 0.06 * vol); break
       }
+      case 'spring': this.tone(180, 900, 0.32, 'triangle', 0.24 * vol); this.tone(360, 1500, 0.24, 'sine', 0.12 * vol, 0.04); for (let i = 0; i < 4; i++) this.tone(700 - i * 90, 560 - i * 80, 0.05, 'sine', 0.08 * vol, 0.2 + i * 0.06); break
+      case 'toss': this.hiss(400, 2400, 0.22, 0.22 * vol); this.tone(260, 1040, 0.26, 'triangle', 0.2 * vol); break
+      case 'grip': this.tone(1300, 1500, 0.06, 'triangle', 0.14 * vol); this.hiss(2600, 1800, 0.05, 0.14 * vol); break
       case 'land': this.tone(130, 70, 0.09, 'sine', 0.2 * vol); this.hiss(700, 300, 0.05, 0.12 * vol); break
       case 'gem': { // nhặt liên tiếp thì tiếng cao dần
         const now = this.c.currentTime, n = this.combo.n = now - this.combo.at < 3 ? Math.min(this.combo.n + 1, 3) : 0; this.combo.at = now

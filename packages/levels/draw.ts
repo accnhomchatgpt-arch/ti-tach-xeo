@@ -17,7 +17,7 @@ export type Mark =
   /** Cờ lưu thứ mấy, từ 0. */
   | { flag: number }
 export interface Sketch {
-  id: string; name: string; stack?: boolean
+  id: string; name: string; stack?: boolean; toss?: boolean
   map: string
   at: Record<string, Mark>
   /** Nền di chuyển, và những tia chồng lên vật khác. */
@@ -74,6 +74,10 @@ export function paper(cols: number, rows: number, areas: [number, number][], bui
     eye: (id, x, y) => { map.sensors[id] = { kind: 'eye', x: x + 0.5, y: y + 1 } }, flip: (id, x, y) => { map.sensors[id] = { kind: 'lever', x, y, flip: true } },
     crumble: (id, x, y, w) => { map.barriers[id] = { kind: 'bridge', x, y, w, h: 1, crumble: true } }, ramp: (id, x, y, w, rise) => { map.barriers[id] = { kind: 'ramp', x, y, w, rise } },
     swing: (id, s, w) => { map.barriers[id] = { kind: 'mover', w, ...at0(s, w), to: at0(s, w), swing: { lo: 0, hi: 1, ...s } } },
+    fake: (id, x, y, w) => { for (let j = x; j < x + w; j++) grid[y]![j] = '.'; map.barriers[id] = { kind: 'bridge', x, y, w, h: 1, crumble: true, fake: true } },
+    spring: (id, x, y, w, up, side) => { map.barriers[id] = { kind: 'spring', x, y, w, up, ...(side && { side }) } }, ice: (x, y, w) => { map.barriers[`ice${x}.${y}`] = { kind: 'ice', x, y, w } },
+    ring: (id, x, y, loose) => { map.barriers[id] = { kind: 'ring', x, y, ...(loose && { loose }) } }, zone: (id, x, y, w, h) => { map.sensors[id] = { kind: 'zone', x, y: y - h, w, h } },
+    wheel: (id, o, n, w) => { for (let i = 0; i < n; i++) map.barriers[id + i] = { kind: 'mover', x: o.x, y: o.y, w, to: { x: o.x, y: o.y }, orbit: { ...o, from: i / n } } },
     add: (id, b) => { map.barriers[id] = b }, crate: (x, y, more) => { map.crates.push({ x, y, ...more }) },
   }
   build(d)
@@ -109,12 +113,23 @@ export interface Paper {
   door(id: string, x: number, y: number, h: number): void
   bridge(id: string, x: number, y: number, w: number, h?: number): void
   beam(id: string, x: number, y: number, w: number, h: number, dir: 'left' | 'right' | 'down', element?: Role): void
+  /** Sàn giả: trông như đất, giẫm vào là sập. */
+  fake(id: string, x: number, y: number, w: number): void
+  /** Bệ bật trên mặt đất `y`, hất lên `up` ô, bay ngang `side` ô mỗi giây. */
+  spring(id: string, x: number, y: number, w: number, up: number, side?: number): void
+  ice(x: number, y: number, w: number): void
+  /** Vòng bám cho người đứng ở mặt đất `y` nhảy lên với tới, hoặc ở độ cao tùy ý. */
+  ring(id: string, x: number, y: number, loose?: boolean): void
+  /** Vùng vô hình rộng w, cao h, chân vùng ở mặt đất `y`. */
+  zone(id: string, x: number, y: number, w: number, h: number): void
+  /** Bánh xe quay quanh (x, y): `n` buồng rộng `w`, tên là `id` kèm số thứ tự. */
+  wheel(id: string, o: { x: number; y: number; r: number; turn: number }, n: number, w: number): void
   add(id: string, b: Barrier): void
   crate(x: number, y: number, more?: Omit<CrateSpot, 'x' | 'y'>): void
 }
 
 export function draw(q: Sketch): LevelFile {
-  if (q.shared) return { formatVersion: 2, id: q.id, name: q.name, sharedMap: { ...q.shared, ...(q.stack && { stack: true }), ...(q.fog && { fog: q.fog }) }, coop2: { slots: ['a', 'b'], ...q.coop2 }, coop3: { slots: ['a', 'b', 'c'], ...q.coop3 } }
+  if (q.shared) return { formatVersion: 2, id: q.id, name: q.name, sharedMap: { ...q.shared, ...(q.stack && { stack: true }), ...(q.toss && { toss: true }), ...(q.fog && { fog: q.fog }) }, coop2: { slots: ['a', 'b'], ...q.coop2 }, coop3: { slots: ['a', 'b', 'c'], ...q.coop3 } }
   const rows = q.map.split('\n').map((r) => r.trim()).filter(Boolean)
   const spawns: { x: number; y: number }[] = [], exits: { role: Role; x: number; y: number }[] = [], gems: { role: Role | 'team'; x: number; y: number }[] = []
   const sensors: Record<string, Sensor> = {}, barriers: Record<string, Barrier> = {}, boxes: Record<string, { x: number; y: number; x1: number; y1: number }> = {}

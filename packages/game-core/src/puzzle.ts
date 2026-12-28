@@ -42,11 +42,11 @@ export function createPuzzle(map: LevelMap): Pick<GameState, 'held' | 'levers' |
     held: pick(sensors.filter(([, s]) => s.kind !== 'lever' || s.flip), () => []),
     levers: pick(sensors.filter(([, s]) => s.kind === 'lever'), () => false),
     signals: Object.fromEntries(map.signals.map((s) => [s.id, { on: false, t: 0 }])),
-    barriers: Object.fromEntries(barriers.filter(([, b]) => b.kind === 'door' || b.kind === 'bridge').map(([id, b]) => [id, b.kind === 'bridge' && b.crumble ? 1 : 0])),
+    barriers: Object.fromEntries(barriers.filter(([, b]) => b.kind === 'door' || b.kind === 'bridge').map(([id, b]) => [id, ('ready' in b && b.ready) || (b.kind === 'bridge' && b.crumble) ? 1 : 0])),
     movers: {
       ...pick(barriers.filter(([, b]) => b.kind === 'mover'), () => ({ at: 0, dir: 1 as const, wait: C.MOVER_WAIT })), ...tilts(barriers),
       ...pick(barriers.filter(([, b]) => b.kind === 'bridge' && b.crumble), () => ({ at: 0, dir: 1 as const, wait: 0 })),
-      ...Object.fromEntries(barriers.flatMap(([id, b]) => (b.kind === 'mover' && b.swing ? [[id, { at: b.swing.lo, dir: 1 as const, wait: 0 }]] : []))),
+      ...Object.fromEntries(barriers.flatMap(([id, b]) => (b.kind === 'ring' && b.loose ? [[id, { at: 0, dir: 1 as const, wait: 0 }]] : b.kind === 'mover' && b.swing ? [[id, { at: b.swing.lo, dir: 1 as const, wait: 0 }]] : []))),
     },
     crates: map.crates.map((c) => ({ x: c.x, y: c.y, vy: 0, lost: 0 })),
   }
@@ -89,6 +89,7 @@ export function sensorsOf(e: Expr, map: LevelMap): { id: string; by?: string }[]
 }
 
 export function moverPos(b: Extract<Barrier, { kind: 'mover' }>, at: number): { x: number; y: number } {
+  if (b.orbit) { const { x, y, r, from } = b.orbit, k = at + from, a = 2 * Math.PI * (k - Math.round(k)); return { x: x + r * sin(a) - b.w / 2, y: y - r * cos(a) } }
   if (b.swing) { const { x, y, len, span } = b.swing, a = -span * cos(Math.PI * at); return { x: x + len * sin(a) - b.w / 2, y: y + len * cos(a) } }
   return at <= 0 ? { x: b.x, y: b.y } : at >= 1 ? { ...b.to } : { x: b.x + (b.to.x - b.x) * at, y: b.y + (b.to.y - b.y) * at }
 }
@@ -186,6 +187,10 @@ function readSensors(map: LevelMap, s: GameState, events: GameEvent[]): void {
       if (q.crates && s.crates.some((c) => !c.lost && Math.abs(c.x - q.x) < C.PLATE_REACH && Math.abs(c.y - q.y) < 0.1)) by.push('crate')
       if (by.length > 0 !== s.held[id]!.length > 0) events.push({ type: 'sensor', id, on: by.length > 0 })
       s.held[id] = by
+    } else if (q.kind === 'zone') {
+      const by = s.players.filter((p) => !p.dead && overlapsBox(p, q.x, q.y, q.x + q.w!, q.y + q.h!)).map((p) => p.role as string)
+      if (by.length > 0 !== s.held[id]!.length > 0) events.push({ type: 'sensor', id, on: by.length > 0 })
+      s.held[id] = by
     } else if (!s.levers[id] && s.players.some((p) => Math.abs(p.x - q.x) < C.LEVER_REACH && p.y > q.y - 0.8 && p.y - C.BODY_H < q.y)) {
       s.levers[id] = true
       events.push({ type: 'sensor', id, on: true })
@@ -206,7 +211,7 @@ function runSignals(map: LevelMap, s: GameState, events: GameEvent[]): void {
     if (st.on !== was) events.push({ type: 'signal', id: rule.id, on: st.on })
   }
   if (map.fog) {
-    if (s.fog !== null) s.fog = Math.max(map.fog.to, s.fog - map.fog.speed * C.DT)
+    if (s.fog !== null) s.fog = map.fog.to > map.fog.from ? Math.min(map.fog.to, s.fog + map.fog.speed * C.DT) : Math.max(map.fog.to, s.fog - map.fog.speed * C.DT)
     else if (evaluate(map.fog.when, map, s)) { s.fog = map.fog.from; events.push({ type: 'fog' }) }
   }
   if (map.escape) {
@@ -285,7 +290,7 @@ export function stepPuzzle(
     if (b.kind === 'bridge' && b.crumble) {
       const m = s.movers[id]!
       if (m.wait) m.wait--
-      else if (s.players.some((p) => p.grounded && Math.abs(p.y - b.y) < EPS && p.x + HALF > b.x && p.x - HALF < b.x + b.w)) m.wait = C.CRUMBLE_HOLD + C.CRUMBLE_GONE
+      else if (s.players.some((p) => p.grounded && Math.abs(p.y - b.y) < EPS && p.x + HALF > b.x && p.x - HALF < b.x + b.w)) m.wait = (b.fake ? C.FAKE_HOLD : C.CRUMBLE_HOLD) + C.CRUMBLE_GONE
       on = !m.wait || m.wait > C.CRUMBLE_GONE
     }
     let now = Math.min(1, Math.max(0, was + (on ? 1 : -1) / C.DOOR_TICKS))
@@ -305,6 +310,7 @@ export function stepPuzzle(
     aims[id] = Math.min(1, Math.max(0, 0.5 + (load(map, s, id) - mean) * (all.length / 2)))
   }
   for (const [id, b] of list) {
+    if (b.kind === 'ring' && b.loose) { const m = s.movers[id]!; if (m.wait) m.wait--; else if (s.players.some((p) => p.grip === id)) m.wait = C.RING_HOLD + C.CRUMBLE_GONE; continue }
     if (b.kind === 'ramp') { const slope = -b.rise / b.w; w.planks.push({ x: b.x, w: b.w, px: b.x, y: b.y, slope, was: slope }); continue }
     if (b.kind === 'seesaw') {
       const m = s.movers[id]!, was = plankOf(b, m.at), on = s.players.filter((p) => p.grounded && p.x > b.x && p.x < b.x + b.w && Math.abs(p.y - plankY(was, p.x)) < 0.05)
@@ -320,10 +326,11 @@ export function stepPuzzle(
       continue
     }
     if (b.kind !== 'mover') continue
-    const m = s.movers[id]!, from = moverPos(b, m.at), stepSize = b.swing ? C.DT / b.swing.seconds : ((b.speed ?? C.MOVER_SPEED) * C.DT) / hypot(b.to.x - b.x, b.to.y - b.y)
+    const m = s.movers[id]!, from = moverPos(b, m.at), stepSize = b.orbit ? C.DT / b.orbit.turn : b.swing ? C.DT / b.swing.seconds : ((b.speed ?? C.MOVER_SPEED) * C.DT) / hypot(b.to.x - b.x, b.to.y - b.y)
     const riders = s.players.filter((p) => p.grounded && Math.abs(p.y - from.y) < EPS && p.x + HALF > from.x + EPS && p.x - HALF < from.x + b.w - EPS)
     const rule = s.signals[id], powered = rule?.on ?? false
     if (b.scale) { const aim = aims[id] ?? m.at; m.at = Math.abs(aim - m.at) <= stepSize ? aim : m.at + Math.sign(aim - m.at) * stepSize }
+    else if (b.orbit) { if (!rule || powered) { m.at += stepSize; if (m.at >= 1) m.at -= 1; else if (m.at < 0) m.at += 1 } }
     else if (b.swing) {
       const { lo, hi } = b.swing
       if (s.signals[id + '.hook']?.on) { m.at = Math.max(0, m.at - stepSize); m.dir = 1; m.wait = 0 }

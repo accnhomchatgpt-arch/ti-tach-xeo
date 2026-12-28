@@ -1,2 +1,4 @@
 import { stageTests } from './stages.ts'
-stageTests('station', [0]); stageTests('skygarden', [0]); stageTests('lumen', [0]); stageTests('codex', [0])
+stageTests('springs', [0, 1]); stageTests('skygarden', [0]); stageTests('avalanche', [0])
+// Nắm tay nhau thì không ai đi một mình được: chỉ kiểm tra cờ và việc cả đội về cờ.
+stageTests('handhold', [])

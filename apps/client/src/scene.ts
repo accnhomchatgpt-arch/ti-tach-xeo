@@ -28,6 +28,8 @@ export interface GameHooks {
 interface Avatar { sprite: Phaser.GameObjects.Image; anim: Anim; time: number; frame: number; /** Còn đưa tay gạt cần trong chừng này giây. */ act: number; tag: Phaser.GameObjects.Text }
 interface Pool { x: number; y: number; w: number; kind: keyof typeof LIQUID }
 
+/** Dây ngắn tới mức này thì vẽ thành hai cánh tay nắm nhau. */
+const HANDS = 4
 export class GameScene extends Phaser.Scene {
   state!: GameState
   private prev!: GameState
@@ -177,7 +179,6 @@ export class GameScene extends Phaser.Scene {
       const side = s.x < this.look.x ? 'left' : 'right', row = used[side]++, x = side === 'left' ? gap : px - gap - w, y = gap + row * (h + gap * 1.5)
       const c = cam ?? this.cameras.add(x, y, w, h).setBackgroundColor('#cfeef6')
       if (!cam) { this.lens.set(role, c); c.ignore([this.rim, this.marker, ...(this.backdrop ? [this.backdrop] : []), ...this.arrows.values()]) }
-      if (this.machines.secrets.length) c.ignore(this.machines.secrets)
       c.setVisible(true).setViewport(x, y, w, h).setZoom(w / (11 * T)).centerOn(s.x, s.y - T)
       const u = 1 / (this.density * zoom), b = 4 * (px / this.displayW)
       this.rim.fillStyle(COLOR[role], 1).fillRoundedRect(this.look.x - vw / 2 + (x - b) * u, this.look.y - vh / 2 + (y - b) * u, (w + b * 2) * u, (h + b * 2) * u, 5 * u)
@@ -294,7 +295,7 @@ export class GameScene extends Phaser.Scene {
         const color = this.machines.barrierColor(e.id)
         if (bar.kind === 'door') { this.spark(color, bar.x + 0.5, bar.y + bar.h, 8); this.burst.dust.emitParticleAt((bar.x + 0.5) * T, (bar.y + bar.h) * T, 8) }
         else if (bar.kind === 'mirror') this.spark(color, bar.x + 0.5, bar.y + 0.5, 8)
-        else if (bar.kind !== 'light') for (let i = 0.5; i < bar.w; i++) this.spark(color, bar.x + i, bar.y + 0.1, 3)
+        else if (bar.kind !== 'light' && bar.kind !== 'ring') for (let i = 0.5; i < bar.w; i++) this.spark(color, bar.x + i, bar.y + 0.1, 3)
       }
       return
     }
@@ -302,6 +303,9 @@ export class GameScene extends Phaser.Scene {
     if (!('x' in e)) return
     const x = e.x * T, y = e.y * T
     if (e.type === 'jump' || e.type === 'land') this.burst.dust.emitParticleAt(x, y, e.type === 'land' ? 9 : 5)
+    if (e.type === 'spring') { this.machines.bounce(this.map, e.x, e.y); this.burst.dust.emitParticleAt(x, y, 14); this.spark(0xff7ac0, e.x, e.y - 0.2, 10) }
+    if (e.type === 'toss') { this.burst.dust.emitParticleAt(x, y, 12); this.spark(0xffc93c, e.x, e.y, 10) }
+    if (e.type === 'grip') this.spark(0xffc93c, e.x, e.y - 1.4, 6)
     if (e.type === 'gem') this.spark(COLOR[e.role], e.x, e.y, 16)
     if (e.type === 'death') this.spark(e.cause === 'laser' || e.cause === 'fog' ? 0xb35de0 : COLOR[e.cause === 'fall' ? e.role : e.cause], e.x, e.y - 0.4, 28)
   }
@@ -313,7 +317,7 @@ export class GameScene extends Phaser.Scene {
   private animOf(p: PlayerState): Anim {
     if (p.dead) return 'death'
     if (this.state.phase === 'LEVEL_COMPLETE') return 'victory'
-    if (p.climbing || p.hang) return 'climb'
+    if (p.climbing || p.hang || p.grip) return 'climb'
     if (!p.grounded) return p.vy < 0 ? 'jump' : 'fall'
     if (Math.abs(p.vx) > 0.6) return 'run'
     return this.avatars.get(p.role)!.act > 0 ? 'interact' : 'idle'
@@ -339,7 +343,6 @@ export class GameScene extends Phaser.Scene {
       a.sprite.setFrame(`${p.role}-${anim}-${frame}`).setFlipX(p.facing < 0)
         .setPosition((q.x + (p.x - q.x) * t) * T, (q.y + (p.y - q.y) * t) * T)
     })
-    this.machines.wide = this.overview
     this.machines.draw(this.map, this.state, this.prev, k, now)
     this.drawRope()
     this.label(now)
@@ -373,6 +376,13 @@ export class GameScene extends Phaser.Scene {
     const spots = this.state.players.map((p) => { const s = this.avatars.get(p.role)!.sprite; return { x: s.x / T, y: s.y / T - 0.62 } }), L = this.map.rope!
     for (let i = 0; i + 1 < spots.length; i++) {
       const path = ropePath(this.map, spots[i]!, spots[i + 1]!, L * 2) ?? [spots[i]!, spots[i + 1]!]
+      // Dây ngắn là hai người nắm tay nhau: mỗi người một cánh tay co giãn, găng trắng ở giữa.
+      if (L <= HANDS && path.length === 2) {
+        const [u, v] = path as [{ x: number; y: number }, { x: number; y: number }], sag = Math.max(0, L - Math.hypot(v.x - u.x, v.y - u.y)) * 0.16, m = { x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 + sag }
+        for (const [w, dark] of [[14, true], [9, false]] as const) for (const [o, k] of [[u, i], [v, i + 1]] as const) g.lineStyle(w, dark ? 0x3a2a4a : COLOR[this.state.players[k]!.role], 1).lineBetween(o.x * T, o.y * T, m.x * T, m.y * T)
+        g.fillStyle(0x3a2a4a, 1).fillCircle(m.x * T, m.y * T, 13).fillStyle(0xffffff, 1).fillCircle(m.x * T, m.y * T, 10)
+        continue
+      }
       const long = path.slice(1).reduce((n, q, j) => n + Math.hypot(q.x - path[j]!.x, q.y - path[j]!.y), 0), slack = Math.max(0, L - long), tight = slack < 0.15
       for (const [w, c] of [[9, 0x3a2a4a], [5, tight ? 0xff9d3c : 0xffe08a]] as const) {
         g.lineStyle(w, c, 1).beginPath().moveTo(path[0]!.x * T, path[0]!.y * T)
@@ -383,7 +393,7 @@ export class GameScene extends Phaser.Scene {
         g.strokePath()
       }
     }
-    for (const p of this.state.players) if (p.brace) {
+    for (const p of this.state.players) if (p.brace && !p.grip) {
       const s = this.avatars.get(p.role)!.sprite
       g.lineStyle(5, 0xffc93c, 1); for (const d of [-1, 1]) g.beginPath().arc(s.x + d * 0.55 * T, s.y - 0.05 * T, 0.2 * T, Math.PI, 0).strokePath()
     }

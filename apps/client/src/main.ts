@@ -86,7 +86,8 @@ const mineToHear = (role: Role) => (view === 'solo' && !touch) || role === contr
 const tune = (s?: GameState) => { const play = view === 'solo' || view === 'match'; sound.music(play && (levelId === 'lab' || (levelId !== 'temple' && ORDER.indexOf(levelId) % 2 === 0)) ? 'lab' : 'temple', (play && scene.paused) || s?.phase === 'LEVEL_COMPLETE', play && s?.phase === 'PLAYING' && s.escape > 0) }
 function select(role: Role) { if (controls.active !== role) { controls.clear(); controls.active = role } scene.focus = role }
 
-const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' || k === 'light' || k === 'ramp' ? undefined : k }
+const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' || k === 'light' || k === 'ramp' || k === 'ring' || k === 'ice' || k === 'spring' ? undefined : k }
+const quiet = <K extends string>(k?: K) => (k === 'zone' ? undefined : (k as Exclude<K, 'zone'> | undefined))
 let loaded = () => {}
 type Screen = 'solo' | 'home' | 'lobby' | 'match'
 let view: Screen = 'solo'
@@ -111,10 +112,10 @@ const scene: GameScene = new GameScene(levels[levelId], {
       set(c.hint, p ? (p.atExit ? 'Đã tới cửa' : names ? (role === controls.active ? 'Bạn, dùng bộ phím nào cũng được' : names[role] ?? '') : keyHint(keys[role])) : 'Bấm để thêm vào')
     }
     const me = s.players.find((p) => p.role === controls.active)
-    const down = !!me && canDescend(scene.map, me), brace = !!me && ropeOn(scene.map, s)
-    downBtn.hidden = !((s.phase === 'PLAYING' && down) || (brace && (s.phase === 'PLAYING' || s.phase === 'LEVEL_READY'))); downBtn.classList.toggle('brace', brace && !down)
+    const down = !!me && canDescend(scene.map, me), brace = !!me && (ropeOn(scene.map, s) || !!scene.map.toss)
+    downBtn.hidden = !((s.phase === 'PLAYING' && down) || (brace && (s.phase === 'PLAYING' || s.phase === 'LEVEL_READY'))); downBtn.classList.toggle('brace', brace && !down); downBtn.dataset.word = scene.map.toss ? 'Ném' : me?.grip ? 'Thả' : 'Ghì'
   },
-  onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? machineOf(e.id) : e.type === 'sensor' ? scene.map.sensors[e.id]?.kind : undefined),
+  onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? machineOf(e.id) : e.type === 'sensor' ? quiet(scene.map.sensors[e.id]?.kind) : undefined),
   onCue: (cue, role) => sound.cue(cue, role && !mineToHear(role) ? 0.4 : 1),
   onReady: () => { document.getElementById('loading')?.remove(); loaded(); loaded = () => {} },
   onWin: (s) => {
@@ -160,7 +161,7 @@ function relayout() {
   const w = innerWidth, h = innerHeight
   const { stage, controls: c } = computeLayout({
     w, h, touch, aspect: size().cols / size().rows, insets: { top: px('paddingTop'), right: px('paddingRight'), bottom: px('paddingBottom'), left: px('paddingLeft') },
-    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope, map: scene.canOverview,
+    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope || !!scene.map.toss, map: scene.canOverview,
     bars: { top: 60, bottom: $('cards').offsetHeight },
   })
   put($('stage'), stage); scene.setDisplay(stage.w)
