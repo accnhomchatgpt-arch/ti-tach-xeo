@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tí Tách Xèo</title>
+<meta name="claude:search" content="Bản chơi thử của một game platform giải đố phối hợp ba nhân vật Tách (lửa), Tí (nước), Xèo (axít), ưu tiên điện thoại màn hình ngang. Người xem điều khiển bằng nút cảm ứng hoặc bàn phím để giữ nút, gạt cần, mở cửa và cầu, đi thang máy, đẩy hộp, tránh hồ khác nguyên tố và tới cửa thoát; một người gặp nạn thì cả đội làm lại màn. Hình hoạt hình 2D tươi sáng. Tên gọi khác: elemental co-op puzzle platformer, training level.">
+<meta name="description" content="Game giải đố phối hợp cho 2–3 người, mỗi người một điện thoại. Miễn phí, chơi ngay trên trình duyệt.">
+<meta property="og:title" content="Tí Tách Xèo">
+<meta property="og:description" content="Vào chơi cùng mình! Hai hoặc ba người cùng thoát khỏi ngôi đền.">
+<meta name="theme-color" content="#8fdcf5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header>
+  <div id="bar">
+  <button id="pause-btn" class="main" aria-label="Tạm dừng"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4v16M17 4v16" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></button>
+  <h1>Tí Tách Xèo</h1>
+  <p id="clock" aria-label="Thời gian">0:00</p>
+  </div>
+  <div id="chips"></div>
+</header>
+<div id="stage"><p id="loading">Đang tải…</p></div>
+<div id="controls" hidden>
+  <div id="dir-zone" class="zone"></div>
+  <div id="jump-zone" class="zone"></div>
+  <div id="btn-down" class="pad round" hidden><svg viewBox="0 0 24 24"><path d="M5 10l7 7 7-7"/></svg></div>
+  <div id="btn-left" class="pad"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+  <div id="btn-right" class="pad"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+  <div id="btn-jump" class="pad round"><svg viewBox="0 0 24 24"><path d="M5 14l7-7 7 7"/></svg></div>
+</div>
+<p id="timer" role="timer" hidden></p>
+<p id="notice" role="status" hidden></p>
+<p id="toast" role="status" hidden></p>
+<footer id="cards"></footer>
+
+<canvas id="vista" aria-hidden="true" hidden></canvas>
+<main id="home" class="screen" hidden>
+  <div class="side">
+    <div id="trio"></div>
+    <p class="title">Tí Tách Xèo</p>
+    <p class="lead">Hai hoặc ba người, mỗi người một điện thoại, cùng thoát khỏi ngôi đền.</p>
+  </div>
+  <div class="side form">
+    <label>Tên của bạn <input id="name" maxlength="12" autocomplete="nickname" placeholder="Người chơi"></label>
+    <button id="create-btn" class="main">Tạo phòng</button>
+    <div class="join"><input id="code-box" aria-label="Mã phòng hoặc link mời" placeholder="Mã phòng" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join-btn">Vào phòng</button></div>
+    <button id="back-btn" hidden></button>
+    <p id="home-msg" class="msg" role="status"></p>
+    <div class="links"><button id="guide-btn">Cách chơi</button><button id="home-set">Cài đặt</button><button id="solo-btn">Chơi một mình</button></div>
+    <p id="server-state" role="status"></p>
+  </div>
+</main>
+<main id="lobby" class="screen" hidden>
+  <div class="side">
+    <p>Mã phòng</p>
+    <p id="code" class="title"></p>
+    <div class="links"><button id="copy-btn">Sao chép link</button><button id="share-btn">Chia sẻ</button></div>
+    <div id="level-row" class="option" aria-label="Màn chơi"></div>
+  </div>
+  <div class="side form">
+    <ol id="slots"></ol>
+    <p id="lobby-msg" class="msg" role="status"></p>
+    <button id="start-btn" class="main"></button>
+    <p id="wait-text"></p>
+    <button id="leave-btn">Rời phòng</button>
+  </div>
+</main>
+<section id="match" class="sheet" hidden>
+  <div id="match-me"></div>
+  <h2 id="match-title"></h2>
+  <ul id="match-team"></ul>
+  <p id="match-state" role="status"></p>
+</section>
+<section id="guide" class="sheet" hidden>
+  <h2>Cách chơi</h2>
+  <ul>
+    <li>Máy chủ tự chia nhân vật và đổi vai sau mỗi ván.</li>
+    <li><b data-ink="fire">Tách</b> chỉ lội được hồ lửa, <b data-ink="water">Tí</b> chỉ lội hồ nước, <b data-ink="acid">Xèo</b> chỉ lội hồ axít.</li>
+    <li>Nút sáng màu nào thì điều khiển cửa, cầu hay thang máy màu đó.</li>
+    <li>Một người gặp nạn thì cả đội làm lại màn.</li>
+    <li>Mọi người cùng đứng ở cửa của mình là thắng.</li>
+  </ul>
+  <button id="guide-close" class="main">Đã hiểu</button>
+</section>
+<section id="net" class="sheet" role="alert" hidden>
+  <h2 id="net-title"></h2>
+  <p id="net-text"></p>
+  <button id="retry-btn" class="main">Thử lại ngay</button>
+  <button id="net-stop">Về phòng chờ ngay</button>
+</section>
+<section id="win" class="sheet" hidden>
+  <h2>Cả đội đã thoát!</h2>
+  <div id="win-text"></div>
+  <div class="links"><button id="win-next" class="main" hidden>Màn tiếp theo</button><button id="win-btn" class="main">Chơi lại</button><button id="win-lobby" hidden>Về phòng chờ</button></div>
+  <p id="win-wait" hidden></p>
+</section>
+<section id="menu" class="sheet" hidden>
+  <h2>Tạm dừng</h2>
+  <p id="menu-wait" class="msg" role="status"></p>
+  <div class="actions">
+      <button id="resume-btn" class="main">Tiếp tục</button>
+      <button id="restart-btn">Chơi lại màn</button>
+      <button id="vote-btn" hidden>Đề nghị chơi lại màn</button>
+      <button id="hint-btn">Xem gợi ý</button>
+      <button id="set-btn">Cài đặt</button>
+      <button id="full-btn">Toàn màn hình</button>
+      <button id="gallery-btn">Xem hoạt ảnh</button>
+      <button id="home-btn" hidden>Về trang chủ</button>
+      <button id="stop-btn" hidden>Cả đội về phòng chờ</button>
+      <button id="match-leave" hidden>Rời phòng</button>
+  </div>
+  <div id="options"></div>
+  <p id="ios-tip" hidden>Trên iPhone: bấm Chia sẻ, rồi “Thêm vào MH chính” để chơi toàn màn hình.</p>
+</section>
+<section id="settings" class="sheet" hidden>
+  <h2>Cài đặt</h2>
+  <div id="set-list"></div>
+  <div class="links"><button id="set-close" class="main">Xong</button><button id="keys-btn">Đổi phím</button></div>
+</section>
+<section id="keys" class="sheet" hidden>
+  <h2>Đổi phím</h2>
+  <p id="keys-tip" role="status"></p>
+  <div id="keys-grid"></div>
+  <div class="links"><button id="keys-close" class="main">Xong</button><button id="keys-reset">Về mặc định</button></div>
+</section>
+<section id="hint" class="sheet" hidden>
+  <h2 id="hint-title"></h2>
+  <ol id="hint-list"></ol>
+  <button id="hint-close" class="main">Đóng</button>
+</section>
+<section id="gallery" class="sheet" hidden>
+  <h2>Hoạt ảnh nhân vật</h2>
+  <div id="gallery-grid"></div>
+  <button id="gallery-close" class="main">Đóng</button>
+</section>
+<section id="rotate" hidden>
+  <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true"><rect x="42" y="14" width="36" height="66" rx="7" fill="#fffdf5" stroke="#23315c" stroke-width="5"/><path d="M26 76a42 42 0 0 0 62 14" fill="none" stroke="#23315c" stroke-width="6" stroke-linecap="round"/><path d="M84 76l22 6-16 18z" fill="#23315c" stroke="#23315c" stroke-width="3" stroke-linejoin="round"/></svg>
+  <h2>Xoay ngang điện thoại để chơi</h2>
+  <p>Nếu màn hình không xoay, hãy tắt khóa xoay trên máy.</p>
+  <button id="rotate-full" class="main">Chơi toàn màn hình</button>
+</section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,1 +1,63 @@
-# ti-tach-xeo
+# Tí Tách Xèo
+
+Game giải đố phối hợp online cho 2–3 người, ưu tiên điện thoại. Ba nhân vật: Tách (lửa), Tí (nước), Xèo (axít).
+Đã xong **Giai đoạn 9**: kiểm thử tổng thể trên máy phát triển. Mới thử bằng nhiều trình duyệt trên một máy, **chưa** thử trên điện thoại thật và chưa thử qua Internet. Xem [báo cáo kiểm thử](docs/04-bao-cao-kiem-thu.md).
+
+## Chạy thử
+
+Cần Node.js 22 trở lên.
+
+| Lệnh | Tác dụng |
+|---|---|
+| `npm install` | Cài thư viện (chỉ cần một lần) |
+| `npm run dev` | Mở game để phát triển |
+| `npm test` | Kiểm thử vật lý, luật chơi và level |
+| `npm run build` | Kiểm tra kiểu dữ liệu và đóng gói |
+| `npm run e2e` | Tự giải các màn, thử reset, cảm ứng, phòng chơi và ván 2–3 người, đo âm thanh, chơi lâu, máy yếu trong trình duyệt (cần Playwright cài toàn cục) |
+
+Thử trên điện thoại cùng Wi-Fi: chạy `npm run dev:phone` rồi mở địa chỉ `Network` hiện ra bằng Chrome hoặc Safari.
+
+## Cấu trúc
+
+| Thư mục | Nội dung |
+|---|---|
+| `packages/game-core` | Vật lý và luật chơi, không phụ thuộc đồ họa hay mạng |
+| `packages/protocol` | Tin nhắn giữa client và server |
+| `apps/server` | Server phòng chơi: phân vai, giữ ghế, bản lưu, mô phỏng ván chơi |
+| `packages/levels` | Dữ liệu màn chơi, công cụ kiểm tra và lời giải mẫu |
+| `apps/client` | Hình ảnh, giao diện, bàn phím, cảm ứng, âm thanh (Phaser 4) |
+| `docs` | Tài liệu thiết kế |
+
+Nhạc và âm thanh do game tự tổng hợp từ bản nhạc trong `apps/client/src/music.ts` và `sound.ts`, hình vẽ bằng mã trong `characters.ts`, `scenery.ts`, `machines.ts`, nên không dùng tài nguyên của ai khác. Phông chữ Baloo 2 theo giấy phép OFL.
+
+- [Thiết kế kỹ thuật](docs/01-thiet-ke-ky-thuat.md)
+- [Mạng, phòng và hosting miễn phí](docs/02-mang-va-phong.md)
+- [Level mẫu](docs/03-level-mau.md)
+- [Đưa game lên Internet](docs/05-dua-len-internet.md)
+- [Báo cáo kiểm thử và phiếu thử trên máy thật](docs/04-bao-cao-kiem-thu.md)
+
+## Thử phòng chơi online trên máy mình
+
+Cần Node.js 22.18 trở lên.
+
+```bash
+npm install
+```
+
+```bash
+npm run online
+```
+
+Cửa sổ lệnh in ra hai loại địa chỉ: một cho chính máy đó, một cho điện thoại cùng Wi-Fi. Mở địa chỉ thứ hai trên từng điện thoại, một người bấm **Tạo phòng**, những người khác nhập mã. Nếu điện thoại không mở được, cho phép Node.js qua tường lửa của máy tính.
+
+Khi sửa code, chạy `npm run dev:server` và `npm run dev:phone` ở hai cửa sổ.
+
+| Biến môi trường của server | Ý nghĩa |
+|---|---|
+| `PORT` | Cổng, mặc định 3000 |
+| `ROOM_SECRET` | Khóa ký bản lưu phòng. Phải đặt khi lên mạng, nếu không các phòng mất khi server khởi động lại |
+| `CLIENT_ORIGINS` | Địa chỉ trang web được phép gọi, cách nhau bằng dấu phẩy |
+| `IP_HEADER` | Đầu mục chứa IP thật khi chạy sau proxy; trên Render là `cf-connecting-ip` |
+| `MAX_ROOMS` | Số phòng cùng lúc, mặc định 200; gói miễn phí nên để 12 |
+
+Khi build trang web ở nơi khác server, đặt `VITE_SERVER_URL` là địa chỉ server.

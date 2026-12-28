@@ -1,0 +1,1 @@
+{"name":"@trio/client","version":"0.3.0","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"dependencies":{"@fontsource-variable/baloo-2":"^6.0.1","@trio/game-core":"*","@trio/levels":"*","@trio/protocol":"^0.1.0","phaser":"4.3.0","socket.io-client":"^4.8.4"}}

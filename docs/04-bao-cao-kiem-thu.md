@@ -1,0 +1,63 @@
+# 04. Báo cáo kiểm thử (Giai đoạn 9)
+
+Phân biệt bốn mức, vì mức sau mới chứng minh được điều mức trước không chứng minh được:
+
+| Mức | Tình trạng |
+|---|---|
+| 1. Kiểm thử tự động từng phần (`npm test`) | Đã chạy |
+| 2. Nhiều trình duyệt riêng trên một máy, qua server thật (`npm run e2e`) | Đã chạy, chỉ với Chromium |
+| 3. Hai, ba điện thoại thật cùng Wi-Fi | **Chưa chạy**, cần người thật, xem phiếu thử bên dưới |
+| 4. Qua Internet | **Chưa chạy**, cần Giai đoạn 10 |
+
+## Đối chiếu với tiêu chuẩn nghiệm thu
+
+| Yêu cầu | Cách thử | Mức đã đạt |
+|---|---|---|
+| Tạo phòng, vào bằng mã và link, người thứ tư bị từ chối | `online.mjs`, `hub.test.ts` | 1, 2 |
+| Tự phân vai, không trùng, luân phiên | `roles.test.ts`, `online.mjs` | 1, 2 |
+| Đồng bộ nhân vật, nút, cửa, thang máy, hộp, vật phẩm | `netplay.mjs`, `netplay.test.ts` | 1, 2 |
+| Mất mạng, tải lại trang, vào lại; server khởi động lại | `online.mjs`, `netplay.mjs` | 1, 2 |
+| Người mới vào giữa ván không làm đổi ván | `online.mjs` | 1, 2 |
+| COOP_2, COOP_3 giải được trên cùng bản đồ | 24 lời giải bằng nút bấm, `netplay.mjs` | 1, 2 (bot), chưa có người thật |
+| Không bế tắc | `check-level.mjs`, `chaos.ts` | 1 |
+| Không bỏ qua được puzzle | `solo.ts`, `reach.ts` | 1 |
+| Thắng do server xác nhận | `hub.test.ts`, `netplay.mjs` | 1, 2 |
+| Nhiều cỡ màn hình, vùng an toàn, nhiều ngón tay | `layout.test.ts`, `mobile.mjs` | 1, 2 (giả lập) |
+| Chuyển ứng dụng, quay lại tab, toàn màn hình | `mobile.mjs`, `online.mjs` | 2 (giả lập) |
+
+## Thêm ở Giai đoạn 9
+
+- **Bấm loạn (`chaos.ts`)**: chơi tới từng giai đoạn của màn, cả đội bấm ngẫu nhiên 25 giây, rồi giải tiếp từ đó. Không ai xuyên tường, không gặp bế tắc.
+- **Chống phá (`server.test.ts`)**: nút bấm giả hoặc dồn dập, gói quá lớn, giới hạn kết nối mỗi IP, tên chứa mã HTML, đầu mục bảo vệ trang.
+- **Chơi lâu, máy yếu, mạng chậm (`soak.mjs`)**.
+- **Tải server (`npm run load`)**: nhiều phòng 3 người bấm nút liên tục. Kết quả đo trên máy phát triển, nhanh hơn máy chủ miễn phí.
+
+## Lỗi tìm ra và đã sửa
+
+1. Server gửi file chưa nén: ở mạng 1,5 Mb/giây trang mất 11 giây mới mở, nay khoảng 5 giây.
+2. Một máy có thể mở vô số kết nối: nay tối đa 40 trên một IP.
+3. Nhạc dựng quá lâu nên vào chậm: từ gần 5 giây còn khoảng 0,15 giây trên máy phát triển.
+
+## Hạn chế đã biết
+
+- Chưa chạy trên Safari hay Firefox. iPhone luôn dùng Safari, nên đây là rủi ro lớn nhất.
+- Đứng trên hộp thì không bấm được nút bên dưới; phải đẩy hộp ra.
+- Tốc độ vẽ hình trên điện thoại chưa đo được: máy phát triển không có card đồ họa.
+- Số phòng chịu được trên máy chủ miễn phí phải đo lại ở Giai đoạn 10 rồi đặt biến `MAX_ROOMS`.
+
+## Phiếu thử trên máy thật (khoảng 20 phút)
+
+Chạy `npm install`, `npm run online`, rồi mở địa chỉ "Điện thoại cùng Wi-Fi" trên từng máy. Nên có ít nhất một iPhone và một Android.
+
+| # | Việc làm | Mong đợi | Kết quả |
+|---|---|---|---|
+| 1 | Một máy tạo phòng, máy kia vào bằng mã | Thấy tên nhau trong vài giây | |
+| 2 | Chơi trọn Đền với 2 người, không xem gợi ý | Thắng được, không ai bế tắc. Ghi thời gian và số lần làm lại | |
+| 3 | Bấm Màn tiếp theo | Sang Phòng thử, đổi nhân vật | |
+| 4 | Vừa giữ nút chạy vừa bấm nhảy | Nhảy ngay, không mất nút chạy | |
+| 5 | Để ý khi cả hai cùng chạy | Hình mượt, đồng đội không giật | |
+| 6 | Nghe nhạc và tiếng động bằng loa ngoài | Có tiếng, không rè, không quá to | |
+| 7 | Tắt Wi-Fi một máy 10 giây rồi bật lại | Máy kia báo đang chờ, sau đó chơi tiếp đúng chỗ | |
+| 8 | Sang ứng dụng khác rồi quay lại | Cả đội dừng chờ, nhạc trở lại | |
+| 9 | Chơi 10 phút liên tục | Máy không nóng quá, không chậm dần | |
+| 10 | Lặp lại việc 1 và 2 với 3 người | Cả ba đều có việc làm, không ai chờ quá 20 giây | |

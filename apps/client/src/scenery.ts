@@ -1,0 +1,110 @@
+import type { LevelMap } from '@trio/game-core'
+
+type Ctx = CanvasRenderingContext2D
+/** Ngẫu nhiên cố định theo tọa độ, để cảnh luôn giống nhau mỗi lần tải. */
+const rnd = (x: number, y: number, k = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n) }
+
+export function drawBackdrop(c: Ctx, W: number, H: number) {
+  const sky = c.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#5cc8f2'); sky.addColorStop(0.55, '#b9ecf5'); sky.addColorStop(1, '#fdf3cf')
+  c.fillStyle = sky; c.fillRect(0, 0, W, H)
+  const sun = c.createRadialGradient(W * 0.78, H * 0.16, 0, W * 0.78, H * 0.16, W * 0.42)
+  sun.addColorStop(0, '#fffbe0'); sun.addColorStop(0.16, '#fff3b0cc'); sun.addColorStop(1, '#fff3b000')
+  c.fillStyle = sun; c.fillRect(0, 0, W, H)
+  // Tia nắng
+  c.save(); c.translate(W * 0.78, H * 0.16); c.fillStyle = '#ffffff20'
+  for (let i = 0; i < 9; i++) { c.rotate(0.7); c.beginPath(); c.moveTo(0, 0); c.lineTo(-1.6, W); c.lineTo(1.6, W); c.fill() }
+  c.restore()
+  // Mây
+  c.fillStyle = '#ffffffd0'
+  for (const [x, y, s] of [[4, 2.6, 1], [13, 4.2, 0.7], [20.5, 2.2, 0.8], [29, 7.6, 1], [6, 8.6, 0.8]] as const)
+    for (const [dx, dy, r] of [[-1, 0.1, 0.55], [0, -0.2, 0.8], [0.9, 0.1, 0.6]] as const) { c.beginPath(); c.ellipse(x + dx * s, y + dy * s, r * s * 1.3, r * s, 0, 0, 7); c.fill() }
+  // Đồi xa, đồi gần
+  for (const [base, amp, col, f] of [[H * 0.62, 1.6, '#9bdcc4', 0.32], [H * 0.78, 1.3, '#6cc79c', 0.47]] as const) {
+    c.beginPath(); c.moveTo(0, H)
+    for (let x = 0; x <= W; x += 0.5) c.lineTo(x, base + Math.sin(x * f + base) * amp + Math.sin(x * f * 2.3) * amp * 0.3)
+    c.lineTo(W, H); c.fillStyle = col; c.fill()
+  }
+  // Cột đền cổ mờ phía xa
+  for (const [x, top, w] of [[3.4, 8.4, 1.1], [7.2, 9.6, 1], [14, 7.6, 1.2], [19.6, 8.8, 1.1], [26.4, 7.9, 1.2]] as const) {
+    c.fillStyle = '#f7e6bf'; c.fillRect(x, top, w, H)
+    c.fillStyle = '#e6cd98'; for (let i = 0.22; i < w - 0.1; i += 0.28) c.fillRect(x + i, top + 0.5, 0.09, H)
+    c.fillStyle = '#fff3d6'; c.beginPath(); c.roundRect(x - 0.22, top - 0.1, w + 0.44, 0.5, 0.12); c.fill()
+  }
+  c.fillStyle = '#dff5f070'; c.fillRect(0, 0, W, H)
+}
+
+export function drawTerrain(c: Ctx, map: LevelMap) {
+  const at = (x: number, y: number) => map.tiles[y]?.[x] ?? '#'
+  const H = map.tiles.length, W = map.tiles[0]!.length
+  const each = (fn: (x: number, y: number, t: string) => void) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) fn(x, y, at(x, y)) }
+  // Bóng đổ nhẹ tạo chiều sâu
+  c.save(); c.shadowColor = '#23315c55'; c.shadowBlur = 14; c.shadowOffsetY = 7; c.fillStyle = '#c58a4a'
+  c.beginPath(); each((x, y, t) => { if (t === '#' || 'FWA'.includes(t)) c.rect(x, y, 1, 1) }); c.fill(); c.restore()
+  each((x, y, t) => {
+    if (t !== '#' && !'FWA'.includes(t)) return
+    const deep = Math.min(3, [1, 2, 3].findIndex((d) => at(x, y - d) !== '#') + 1 || 4)
+    c.fillStyle = ['#e2ad67', '#d59c58', '#c68b4b', '#b97e42'][deep - 1] ?? '#b97e42'; c.fillRect(x - 0.01, y - 0.01, 1.02, 1.02)
+  })
+  // Gạch đá so le
+  each((x, y, t) => {
+    if (t !== '#') return
+    const odd = y % 2
+    if ((x + odd) % 2 === 0) {
+      const w = at(x + 1, y) === '#' ? 2 : 1
+      c.fillStyle = rnd(x, y) > 0.5 ? '#ffffff1c' : '#7a431812'
+      c.beginPath(); c.roundRect(x + 0.05, y + 0.05, w - 0.1, 0.9, 0.12); c.fill()
+      c.strokeStyle = '#8a551f38'; c.lineWidth = 0.05; c.stroke()
+    }
+    if (rnd(x, y, 3) > 0.86) { c.strokeStyle = '#8a551f55'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(x + 0.2, y + 0.3); c.lineTo(x + 0.45, y + 0.5); c.lineTo(x + 0.4, y + 0.75); c.stroke() }
+  })
+  // Viền tối ở mép dưới và mép bên
+  each((x, y, t) => {
+    if (t !== '#') return
+    c.fillStyle = '#7d4a1c'
+    if (at(x, y + 1) !== '#') c.fillRect(x, y + 0.9, 1, 0.1)
+    c.fillStyle = '#7d4a1c66'
+    if (at(x - 1, y) === '.') c.fillRect(x, y, 0.07, 1)
+    if (at(x + 1, y) === '.') c.fillRect(x + 0.93, y, 0.07, 1)
+  })
+  // Cỏ, hoa trên mặt đất; dây leo dưới trần
+  each((x, y, t) => {
+    if (t !== '#') return
+    const above = at(x, y - 1)
+    if (y > 0 && (above === '.' || above === 'H')) {
+      c.fillStyle = '#3f9e3f'; c.beginPath(); c.moveTo(x - 0.02, y); c.lineTo(x + 1.02, y); c.lineTo(x + 1.02, y + 0.2)
+      for (let i = 0; i < 4; i++) c.quadraticCurveTo(x + 1 - i * 0.25 - 0.12, y + 0.26 + rnd(x, y, i) * 0.16, x + 1 - (i + 1) * 0.25, y + 0.2)
+      c.fill()
+      c.fillStyle = '#7ed957'; c.fillRect(x - 0.01, y - 0.02, 1.02, 0.13)
+      if (rnd(x, y, 9) > 0.55) for (let i = 0; i < 3; i++) { const bx = x + 0.2 + i * 0.13; c.beginPath(); c.moveTo(bx, y); c.quadraticCurveTo(bx, y - 0.14, bx + (i - 1) * 0.12, y - 0.24); c.quadraticCurveTo(bx + 0.07, y - 0.1, bx + 0.09, y); c.fillStyle = '#58bf47'; c.fill() }
+      if (rnd(x, y, 5) > 0.84) {
+        const fx = x + 0.72, fy = y - 0.27; c.strokeStyle = '#3f9e3f'; c.lineWidth = 0.05; c.beginPath(); c.moveTo(fx, y); c.lineTo(fx, fy); c.stroke()
+        c.fillStyle = rnd(x, y, 6) > 0.5 ? '#ff8fc0' : '#ffffff'; for (let a = 0; a < 5; a++) { c.beginPath(); c.arc(fx + Math.cos(a * 1.257) * 0.08, fy + Math.sin(a * 1.257) * 0.08, 0.06, 0, 7); c.fill() }
+        c.fillStyle = '#ffc93c'; c.beginPath(); c.arc(fx, fy, 0.05, 0, 7); c.fill()
+      }
+    }
+    if (at(x, y + 1) === '.' && rnd(x, y, 7) > 0.72) {
+      const len = 0.5 + rnd(x, y, 8) * 0.8, vx = x + 0.5; c.strokeStyle = '#3f9e3f'; c.lineWidth = 0.05
+      c.beginPath(); c.moveTo(vx, y + 1); c.quadraticCurveTo(vx + 0.15, y + 1 + len / 2, vx, y + 1 + len); c.stroke()
+      c.fillStyle = '#69cc4c'; for (let d = 0.15; d < len; d += 0.2) { c.beginPath(); c.ellipse(vx + 0.1 * (Math.round(d * 5) % 2 ? 1 : -1), y + 1 + d, 0.1, 0.055, 0.5, 0, 7); c.fill() }
+    }
+  })
+  // Lòng hồ
+  each((x, y, t) => {
+    const col = ({ F: ['#ffb02e', '#d92b12'], W: ['#5cc9ff', '#1463c8'], A: ['#c8f23c', '#3f9010'] } as Record<string, [string, string]>)[t]
+    if (!col) return
+    const g = c.createLinearGradient(0, y, 0, y + 1); g.addColorStop(0, col[0]); g.addColorStop(1, col[1])
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fillRect(x - 0.01, y - 0.05, 1.02, 0.25); c.restore()
+    c.fillStyle = g; c.fillRect(x - 0.01, y + 0.17, 1.02, 0.85)
+    c.fillStyle = '#6b3d15'
+    if (at(x - 1, y) === '#') c.fillRect(x - 0.08, y, 0.1, 1); if (at(x + 1, y) === '#') c.fillRect(x + 0.98, y, 0.1, 1)
+    c.fillRect(x - 0.05, y + (at(x, y + 1) === '#' ? 0.96 : 0.84), 1.1, at(x, y + 1) === '#' ? 0.1 : 0.17)
+  })
+  // Thang gỗ
+  each((x, y, t) => {
+    if (t !== 'H') return
+    c.fillStyle = '#704014'; c.fillRect(x + 0.1, y, 0.14, 1); c.fillRect(x + 0.76, y, 0.14, 1)
+    for (const r of [0.2, 0.7]) { c.fillStyle = '#704014'; c.fillRect(x + 0.1, y + r - 0.02, 0.8, 0.18); c.fillStyle = '#d99b4e'; c.fillRect(x + 0.14, y + r, 0.72, 0.1) }
+    c.fillStyle = '#e8b063'; c.fillRect(x + 0.13, y, 0.05, 1); c.fillRect(x + 0.79, y, 0.05, 1)
+  })
+}

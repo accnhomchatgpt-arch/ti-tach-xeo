@@ -1,0 +1,4 @@
+{ "name": "@trio/server", "version": "0.1.0", "private": true, "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "start": "node src/main.ts", "dev": "node --watch src/main.ts" },
+  "dependencies": { "@trio/game-core": "*", "@trio/levels": "*", "@trio/protocol": "*", "socket.io": "4.8.4" } }

@@ -1,0 +1,20 @@
+# Cấu hình cho Render: một dịch vụ miễn phí phục vụ cả trang game lẫn phòng chơi.
+services:
+  - type: web
+    name: ti-tach-xeo
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build -w @trio/client
+    startCommand: node apps/server/src/main.ts
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: ROOM_SECRET
+        generateValue: true
+      - key: IP_HEADER
+        value: cf-connecting-ip
+      - key: MAX_ROOMS
+        value: "12"

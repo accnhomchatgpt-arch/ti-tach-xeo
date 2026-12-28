@@ -1,0 +1,122 @@
+export type Role = 'fire' | 'water' | 'acid'
+export const ROLES: readonly Role[] = ['fire', 'water', 'acid']
+
+/** Điều kiện của một luật puzzle. */
+export type Expr =
+  | { all: Expr[] }
+  | { any: Expr[] }
+  /** Có người đứng trên nút; `by` giới hạn đúng một nhân vật. */
+  | { held: string; by?: string }
+  /** Cần đã được gạt. */
+  | { lever: string }
+  | { signal: string }
+  /** Đã nhặt đủ vật phẩm riêng của nhân vật, hoặc 'all' là của mọi người đang chơi. */
+  | { collected: string }
+
+/**
+ * Tín hiệu có `id` trùng tên vật cản thì điều khiển vật cản đó; `<tên>.auto` cho thang máy tự lên khi có người bước vào.
+ * hold: bật khi điều kiện còn đúng. latch: bật rồi giữ luôn. timer: giữ thêm `seconds` giây sau khi điều kiện hết đúng.
+ */
+export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer'; when: Expr; seconds?: number; holdSeconds?: number }
+
+export interface Sensor { kind: 'plate' | 'lever'; x: number; y: number; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean }
+export type Barrier =
+  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number }
+  /** Nền đứng được từ phía trên. Có `loop` thì chạy qua lại, không thì chạy tới `to` khi có tín hiệu và quay về khi mất. */
+  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean }
+export interface CrateSpot { x: number; y: number; /** Giới hạn tâm hộp, để không đẩy vào chỗ kẹt. */ min?: number; max?: number }
+
+/** Bản đồ đã ghép luật puzzle cho một đội cụ thể (xem compileLevel). Tọa độ tính bằng ô, trục y hướng xuống; vật thể neo ở giữa cạnh đáy. */
+export interface LevelMap {
+  id: string
+  name: string
+  /** '#' đất, '.' trống, 'H' thang, 'F' dung nham, 'W' nước, 'A' axít */
+  tiles: string[]
+  spawns: { x: number; y: number }[]
+  exits: { role: Role; x: number; y: number }[]
+  gems: { role: Role | 'team'; x: number; y: number }[]
+  sensors: Record<string, Sensor>
+  barriers: Record<string, Barrier>
+  crates: CrateSpot[]
+  signals: Signal[]
+  /** Khi điều kiện đúng lần đầu, cả đội có `seconds` giây để thoát; hết giờ thì làm lại màn. */
+  escape?: { when: Expr; seconds: number }
+}
+
+export interface Input {
+  left: boolean
+  right: boolean
+  /** Nhảy; khi ở thang thì là leo lên. */
+  jump: boolean
+  /** Xuống thang. */
+  down: boolean
+}
+export const NO_INPUT: Readonly<Input> = { left: false, right: false, jump: false, down: false }
+
+export interface PlayerState {
+  role: Role
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: 1 | -1
+  grounded: boolean
+  climbing: boolean
+  /** Số nhịp còn được nhảy sau khi rời mép. */
+  coyote: number
+  /** Số nhịp còn nhớ lần bấm nhảy sớm. */
+  jumpBuffer: number
+  jumpHeld: boolean
+  /** Đang bay lên do nhảy, nên thả nút sẽ cắt ngắn cú nhảy. */
+  rising: boolean
+  dead: boolean
+  atExit: boolean
+}
+
+/**
+ * Trạng thái của cả màn, do level-flow.ts quản lý. Nhân vật không bao giờ tự reset.
+ * READY → PLAYING → COMPLETE, hoặc PLAYING → PLAYER_DIED → LEVEL_RESETTING → READY.
+ */
+export type LevelPhase = 'LEVEL_READY' | 'PLAYING' | 'PLAYER_DIED' | 'LEVEL_RESETTING' | 'LEVEL_COMPLETE'
+
+export interface SignalState { on: boolean; /** Số nhịp đã giữ, hoặc còn lại với timer. */ t: number }
+export interface MoverState { /** 0 ở đầu, 1 ở cuối. */ at: number; dir: 1 | -1; wait: number }
+export interface CrateState { x: number; y: number; vy: number; /** Lớn hơn 0: đang mất, còn từng này nhịp thì trở về. */ lost: number }
+
+/** Nguyên nhân chết: nguyên tố đã chạm, hoặc rơi khỏi bản đồ. */
+export type DeathCause = Role | 'fall'
+
+/** Toàn bộ trạng thái, chỉ gồm dữ liệu thuần để gửi qua mạng và tua lại được. */
+export interface GameState {
+  /** Nhịp mô phỏng, luôn tăng, không reset: dùng để đồng bộ mạng. */
+  tick: number
+  /** Thời gian chơi của lượt này, tính bằng nhịp. Bắt đầu từ thao tác đầu tiên của đội. */
+  time: number
+  phase: LevelPhase
+  phaseTicks: number
+  /** Số lần cả đội đã phải làm lại màn. */
+  resets: number
+  players: PlayerState[]
+  gems: boolean[]
+  /** Ai đang đè lên từng nút ('crate' là hộp). */
+  held: Record<string, string[]>
+  levers: Record<string, boolean>
+  signals: Record<string, SignalState>
+  /** Cửa và cầu: 0 là tắt hẳn, 1 là bật hẳn. */
+  barriers: Record<string, number>
+  movers: Record<string, MoverState>
+  crates: CrateState[]
+  /** Số nhịp còn lại để thoát; -1 khi chưa bắt đầu. */
+  escape: number
+  /** Vì sao lượt này hỏng. */
+  failed: 'death' | 'timeout' | null
+}
+
+export type GameEvent =
+  | { type: 'jump' | 'land'; role: Role; x: number; y: number }
+  | { type: 'death'; role: Role; x: number; y: number; cause: DeathCause }
+  | { type: 'gem'; role: Role; x: number; y: number; gem: number }
+  | { type: 'phase'; phase: LevelPhase }
+  | { type: 'sensor'; id: string; on: boolean }
+  | { type: 'signal'; id: string; on: boolean }
+  | { type: 'escape' | 'timeout' }

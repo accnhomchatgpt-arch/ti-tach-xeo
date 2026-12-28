@@ -1,0 +1,28 @@
+{
+  "name": "ti-tach-xeo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @trio/client",
+    "dev:phone": "npm run dev -w @trio/client -- --host",
+    "dev:server": "npm run dev -w @trio/server",
+    "online": "npm run build -w @trio/client && npm start -w @trio/server",
+    "build": "npm run typecheck && npm run build -w @trio/client",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "e2e": "npm run build -w @trio/client -- --mode single && node e2e/play.mjs && node e2e/puzzle.mjs && node e2e/reset.mjs && node e2e/mobile.mjs && npm run build -w @trio/client && node e2e/online.mjs && node e2e/netplay.mjs && node e2e/audio.mjs && node e2e/soak.mjs",
+    "load": "node e2e/load.mjs",
+    "live": "node e2e/live.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
