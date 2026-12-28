@@ -1,4 +1,5 @@
 import * as C from './constants.ts'
+import { hypot } from './math.ts'
 import { beamBox, cell, HAZARD, moveCrate, plankY, STATIC, stepPuzzle, type World } from './puzzle.ts'
 import { climbRope, pullRopes, ropeOn } from './rope.ts'
 import { NO_INPUT, type GameEvent, type GameState, type Input, type LevelMap, type PlayerState, type Role } from './types.ts'
@@ -131,7 +132,7 @@ function tug(w: World, p: PlayerState, dx: number, dy: number): number {
     const floor = floorBetween(w, p.role, p.x, p.y, p.y + dy, true, p)
     if (floor !== null) { p.y = floor; p.vy = 0; p.grounded = true } else p.y += dy
   }
-  return Math.hypot(p.x - x, p.y - y)
+  return hypot(p.x - x, p.y - y)
 }
 
 function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: GameEvent[], roped: boolean): void {

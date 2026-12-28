@@ -1,4 +1,5 @@
 import * as C from './constants.ts'
+import { cos, hypot, sin } from './math.ts'
 import type { Barrier, CrateState, Expr, GameEvent, GameState, LevelMap, PlayerState, Role } from './types.ts'
 
 /**
@@ -88,7 +89,7 @@ export function sensorsOf(e: Expr, map: LevelMap): { id: string; by?: string }[]
 }
 
 export function moverPos(b: Extract<Barrier, { kind: 'mover' }>, at: number): { x: number; y: number } {
-  if (b.swing) { const { x, y, len, span } = b.swing, a = -span * Math.cos(Math.PI * at); return { x: x + len * Math.sin(a) - b.w / 2, y: y + len * Math.cos(a) } }
+  if (b.swing) { const { x, y, len, span } = b.swing, a = -span * cos(Math.PI * at); return { x: x + len * sin(a) - b.w / 2, y: y + len * cos(a) } }
   return at <= 0 ? { x: b.x, y: b.y } : at >= 1 ? { ...b.to } : { x: b.x + (b.to.x - b.x) * at, y: b.y + (b.to.y - b.y) * at }
 }
 
@@ -319,7 +320,7 @@ export function stepPuzzle(
       continue
     }
     if (b.kind !== 'mover') continue
-    const m = s.movers[id]!, from = moverPos(b, m.at), stepSize = b.swing ? C.DT / b.swing.seconds : ((b.speed ?? C.MOVER_SPEED) * C.DT) / Math.hypot(b.to.x - b.x, b.to.y - b.y)
+    const m = s.movers[id]!, from = moverPos(b, m.at), stepSize = b.swing ? C.DT / b.swing.seconds : ((b.speed ?? C.MOVER_SPEED) * C.DT) / hypot(b.to.x - b.x, b.to.y - b.y)
     const riders = s.players.filter((p) => p.grounded && Math.abs(p.y - from.y) < EPS && p.x + HALF > from.x + EPS && p.x - HALF < from.x + b.w - EPS)
     const rule = s.signals[id], powered = rule?.on ?? false
     if (b.scale) { const aim = aims[id] ?? m.at; m.at = Math.abs(aim - m.at) <= stepSize ? aim : m.at + Math.sign(aim - m.at) * stepSize }

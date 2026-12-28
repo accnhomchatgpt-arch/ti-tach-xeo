@@ -1,5 +1,6 @@
 export * from './types.ts'
 export * from './constants.ts'
+export { cos, hypot, sin } from './math.ts'
 export * from './level-flow.ts'
 export * from './level-file.ts'
 export * from './validate.ts'

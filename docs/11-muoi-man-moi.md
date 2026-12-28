@@ -22,7 +22,9 @@ Màn nào cũng có vật phẩm riêng của từng người và một vật ph
 - **Bảng chữ** (`boards`): bảng chỉ để đọc. Bảng trùng tên với một tín hiệu thì chỉ hiện khi tín hiệu đó bật. Bảng mật mã không hiện trong ô nhìn đồng đội và khi mở nút Bản đồ, nên phải nói cho nhau nghe.
 - **Tín hiệu tự nhớ**: một tín hiệu được phép nhắc tới chính nó để bật, tắt như công tắc.
 
-Cờ lưu, camera theo khu, nút Bản đồ và nút Ghì giống các màn 22 đến 34. Không đổi giao thức mạng, server hay bản lưu.
+- **Phép tính giống nhau trên mọi máy** (`math.ts`): `Math.sin` và `Math.cos` của trình duyệt và của server khác nhau ở chữ số cuối, làm con lắc màn 41 lệch và máy phải xin đồng bộ lại. Nay tự tính, dùng cho cả ghế xích đu ở màn 31 và 34; `math.test.ts` chặn việc dùng lại các hàm đó trong luật chơi.
+
+Cờ lưu, camera theo khu, nút Bản đồ và nút Ghì giống các màn 22 đến 34. Không đổi tin nhắn mạng, server hay bản lưu; số phiên bản giao thức tăng lên 5 để máy còn mở bản cũ được nhắc tải lại trang.
 
 ## Kiểm tra
 

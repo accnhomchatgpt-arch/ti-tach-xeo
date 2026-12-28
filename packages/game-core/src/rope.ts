@@ -1,4 +1,5 @@
 import * as C from './constants.ts'
+import { hypot } from './math.ts'
 import type { GameState, LevelMap, PlayerState } from './types.ts'
 
 /**
@@ -53,8 +54,8 @@ export function ropePath(map: LevelMap, a: P, b: P, max: number): (P | Corner)[]
   const { corners, sees } = cornersOf(map), near: { c: Corner; i: number; cost: number; from: number; done: boolean }[] = []
   for (const [i, c] of corners.entries()) {
     if (Math.abs(c.x - a.x) > max || Math.abs(c.y - a.y) > max) continue
-    const d = Math.hypot(c.x - a.x, c.y - a.y)
-    if (d + Math.hypot(c.x - b.x, c.y - b.y) <= max) near.push({ c, i, cost: clear(map, a, c) ? d : Infinity, from: -1, done: false })
+    const d = hypot(c.x - a.x, c.y - a.y)
+    if (d + hypot(c.x - b.x, c.y - b.y) <= max) near.push({ c, i, cost: clear(map, a, c) ? d : Infinity, from: -1, done: false })
   }
   let best = Infinity, last = -1
   for (;;) {
@@ -62,11 +63,11 @@ export function ropePath(map: LevelMap, a: P, b: P, max: number): (P | Corner)[]
     for (let i = 0; i < near.length; i++) if (!near[i]!.done && near[i]!.cost < (n < 0 ? Infinity : near[n]!.cost)) n = i
     if (n < 0 || near[n]!.cost >= Math.min(best, max)) break
     const v = near[n]!; v.done = true
-    const end = v.cost + Math.hypot(v.c.x - b.x, v.c.y - b.y)
+    const end = v.cost + hypot(v.c.x - b.x, v.c.y - b.y)
     if (end < best && clear(map, v.c, b)) { best = end; last = n }
     for (const u of near) {
       if (u.done) continue
-      const cost = v.cost + Math.hypot(u.c.x - v.c.x, u.c.y - v.c.y)
+      const cost = v.cost + hypot(u.c.x - v.c.x, u.c.y - v.c.y)
       if (cost >= u.cost || cost >= best) continue
       const key = Math.min(u.i, v.i) * 65536 + Math.max(u.i, v.i)
       let ok = sees.get(key)
@@ -89,8 +90,8 @@ export function ropeLinks(map: LevelMap, s: GameState): { a: number; b: number; 
     return { a, b: a + 1, path, length: lengthOf(path) }
   })
 }
-const lengthOf = (path: P[]) => path.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - path[i]!.x, q.y - path[i]!.y), 0)
-const unit = (from: P, to: P): P => { const d = Math.hypot(to.x - from.x, to.y - from.y) || 1; return { x: (to.x - from.x) / d, y: (to.y - from.y) / d } }
+const lengthOf = (path: P[]) => path.slice(1).reduce((n, q, i) => n + hypot(q.x - path[i]!.x, q.y - path[i]!.y), 0)
+const unit = (from: P, to: P): P => { const d = hypot(to.x - from.x, to.y - from.y) || 1; return { x: (to.x - from.x) / d, y: (to.y - from.y) / d } }
 
 /** Kéo một người theo hướng `n` cho dây ngắn lại chừng `by`. */
 function reel(p: PlayerState, n: P, by: number, tug: Tug): number {
@@ -173,7 +174,7 @@ export function climbRope(map: LevelMap, s: GameState, p: PlayerState, tug: Tug)
       if (Math.abs(gap) > 0.001) tug(p, Math.max(-v, Math.min(v, gap)), 0)
       tug(p, 0, -Math.min(v, q.sy > 0 ? Math.max(0.0005, p.y - q.y + 0.002) : v))
     }
-  } else if (Math.hypot(q.x - path[0]!.x, q.y - path[0]!.y) > 0.6) { const n = unit(path[0]!, q); if (tug(p, n.x * v, n.y * v) < v * 0.5) tug(p, 0, -v) }
+  } else if (hypot(q.x - path[0]!.x, q.y - path[0]!.y) > 0.6) { const n = unit(path[0]!, q); if (tug(p, n.x * v, n.y * v) < v * 0.5) tug(p, 0, -v) }
   // Bạn đứng ngay sát mép: leo nốt tới ngang chân bạn rồi bước vào.
   else if (mate.grounded) { if (p.y > mate.y - 0.002) tug(p, 0, -Math.min(v, p.y - mate.y + 0.002)); else tug(p, Math.max(-v, Math.min(v, mate.x - p.x)), 0) }
   // Vừa qua mép: chạm được mặt đất thì đứng lên luôn.

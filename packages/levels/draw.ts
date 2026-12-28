@@ -1,5 +1,5 @@
 import type { Barrier, CoopConfig, CrateSpot, Expr, LevelFile, LevelMap, Role, Sensor, Signal } from '@trio/game-core'
-import { ROLES } from '@trio/game-core'
+import { cos, ROLES, sin } from '@trio/game-core'
 
 /**
  * Viết màn chơi bằng bản đồ chữ. Mỗi ô một ký tự:
@@ -58,7 +58,7 @@ const ROLE: Record<string, Role> = { 7: 'fire', 8: 'water', 9: 'acid', r: 'fire'
  * Dựng màn lớn bằng lệnh theo tọa độ ô. Ban đầu tất cả là đá, `air` khoét chỗ trống. Với vật đứng trên đất, `y` là mặt đất dưới chân.
  * Bản đồ được chia thành các khu bằng khung nhìn 32 × 18 ô; `areas` liệt kê [cột, hàng] của những khu có dùng.
  */
-const at0 = (s: { x: number; y: number; len: number; span: number }, w: number) => ({ x: s.x - s.len * Math.sin(s.span) - w / 2, y: s.y + s.len * Math.cos(s.span) })
+const at0 = (s: { x: number; y: number; len: number; span: number }, w: number) => ({ x: s.x - s.len * sin(s.span) - w / 2, y: s.y + s.len * cos(s.span) })
 export function paper(cols: number, rows: number, areas: [number, number][], build: (d: Paper) => void): LevelFile['sharedMap'] {
   const W = cols * 32, H = rows * 18, grid = Array.from({ length: H }, () => new Array<string>(W).fill('#'))
   const map: LevelFile['sharedMap'] = { tiles: [], spawns: [], exits: [], gems: [], sensors: {}, barriers: {}, crates: [], flags: [], view: { w: 32, h: 18 }, areas: areas.map(([i, j]) => ({ x: i * 32, y: j * 18, w: 32, h: 18 })) }
