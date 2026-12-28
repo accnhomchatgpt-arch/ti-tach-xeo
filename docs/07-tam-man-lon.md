@@ -1,6 +1,6 @@
 # 07. Tám màn lớn (22 đến 29)
 
-Tám màn khó, bản đồ rộng gồm nhiều khu nối tiếp. "Phòng thử" vẫn ở cuối danh sách, thành màn 30.
+Tám màn khó, bản đồ rộng gồm nhiều khu nối tiếp. "Phòng thử" vẫn ở cuối danh sách, sau [năm màn bản đồ lớn](08-nam-man-ban-do-lon.md).
 
 | # | Màn | Bản đồ (ô) | Cơ chế chính | Khi có 3 người |
 |---|---|---|---|---|

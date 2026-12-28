@@ -25,7 +25,7 @@ export function worldTests(part: number, of: number) {
           s.input = (n) => plan.log[n - zero]?.[s.me] ?? NO_INPUT
           s.onFrame = (v) => { if (v.state.phase === 'PLAYING') expect(v.state.players.some((p) => p.dead)).toBe(false) }
         }
-        t.run(() => t.sim.state.phase === 'LEVEL_COMPLETE'); expect(t.sim.state.resets).toBe(0); expect(t.sim.state.time).toBe(plan.state.time); settled(t)
+        t.run(() => t.sim.state.phase === 'LEVEL_COMPLETE', plan.log.length * 17 + 30_000); expect(t.sim.state.resets).toBe(0); expect(t.sim.state.time).toBe(plan.state.time); settled(t)
         for (const s of t.seats) { expect(s.np.stats.resyncs).toBe(0); expect(s.np.sure.phase).toBe('LEVEL_COMPLETE'); expect(s.np.sure.players).toEqual(t.sim.state.players); expect(s.np.sure.crates).toEqual(t.sim.state.crates) }
       }, 150_000)
     })

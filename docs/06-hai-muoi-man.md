@@ -1,6 +1,6 @@
 # 06. Hai mươi màn phối hợp
 
-Nối tiếp Đền Ba Dòng Chảy, tăng dần độ khó, kết thúc ở màn 21. Sau đó là [tám màn lớn](07-tam-man-lon.md), rồi tới Phòng thử. Bản đồ, hình và tên đều tự làm. Mỗi màn dùng chung một bản đồ cho 2 và 3 người, chỉ khác bộ luật.
+Nối tiếp Đền Ba Dòng Chảy, tăng dần độ khó, kết thúc ở màn 21. Sau đó là [tám màn lớn](07-tam-man-lon.md), [năm màn bản đồ lớn](08-nam-man-ban-do-lon.md), rồi tới Phòng thử. Bản đồ, hình và tên đều tự làm. Mỗi màn dùng chung một bản đồ cho 2 và 3 người, chỉ khác bộ luật.
 
 | # | Màn | Thử thách chính | Khi có 3 người |
 |---|---|---|---|
