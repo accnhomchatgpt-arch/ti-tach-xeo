@@ -275,8 +275,8 @@ export function stepPuzzle(
       for (const c of s.crates) if (!c.lost && onDeck(c.x, 0.5, c.y, from, b.w)) {
         const on = s.players.filter((p) => p.grounded && Math.abs(p.y - (c.y - 1)) < EPS && Math.abs(p.x - c.x) < 0.5 + HALF)
         if (dx) moveCrate(w, c, dx)
-        // Hộp còn gác một phần lên đất thì đất giữ nó lại.
-        const held = dy > 0 && [c.x - 0.5 + EPS, c.x + 0.5 - EPS].some((x) => cell(w, Math.floor(x), Math.floor(c.y + dy - EPS)) === '#')
+        // Màn lớn và đĩa cân: hộp còn gác một phần lên đất thì đất giữ nó lại.
+        const held = (b.scale || map.areas) && dy > 0 && [c.x - 0.5 + EPS, c.x + 0.5 - EPS].some((x) => cell(w, Math.floor(x), Math.floor(c.y + dy - EPS)) === '#')
         if (dy && !held && !s.players.some((p) => !on.includes(p) && overlapsBox(p, c.x - 0.5, c.y - 1 + dy, c.x + 0.5, c.y + dy))) { c.y += dy; for (const p of on) w.carry(p, 0, dy) }
       }
     }

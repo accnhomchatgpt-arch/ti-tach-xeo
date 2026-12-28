@@ -56,6 +56,7 @@ Mở **https://ti-tach-xeo.onrender.com** trên từng máy. Nên có ít nhất
 | 2 | Chơi trọn Đền với 2 người, không xem gợi ý | Thắng được, không ai bế tắc. Ghi thời gian và số lần làm lại | |
 | 3 | Bấm Màn tiếp theo | Sang Nhường Đường, đổi nhân vật | |
 | 3b | Chơi tiếp các màn 2 tới 21 | Ghi màn nào quá khó, quá dễ hoặc khó hiểu | |
+| 3c | Chơi các màn 22 tới 29 | Dây không giật, chữ và nhân vật đủ to, về đúng cờ, không ai bế tắc | |
 | 4 | Vừa giữ nút chạy vừa bấm nhảy | Nhảy ngay, không mất nút chạy | |
 | 5 | Để ý khi cả hai cùng chạy | Hình mượt, đồng đội không giật | |
 | 6 | Nghe nhạc và tiếng động bằng loa ngoài | Có tiếng, không rè, không quá to | |

@@ -3,7 +3,7 @@
 Game giải đố phối hợp online cho 2–3 người, ưu tiên điện thoại. Ba nhân vật: Tách (lửa), Tí (nước), Xèo (axít).
 Chơi tại **https://ti-tach-xeo.onrender.com** (gói miễn phí: nếu lâu không ai vào, lần mở đầu chờ khoảng một phút).
 
-Có Sân tập, 21 màn phối hợp và một phòng thử. Đã thử bằng nhiều trình duyệt trên một máy và qua Internet, **chưa** thử trên điện thoại thật. Xem [báo cáo kiểm thử](docs/04-bao-cao-kiem-thu.md).
+Có Sân tập, 29 màn phối hợp (8 màn cuối là màn lớn, khó) và một phòng thử. Đã thử bằng nhiều trình duyệt trên một máy và qua Internet, **chưa** thử trên điện thoại thật. Xem [báo cáo kiểm thử](docs/04-bao-cao-kiem-thu.md).
 
 ## Chạy thử
 
@@ -37,6 +37,7 @@ Nhạc và âm thanh do game tự tổng hợp từ bản nhạc trong `apps/cli
 - [Mạng, phòng và hosting miễn phí](docs/02-mang-va-phong.md)
 - [Level mẫu](docs/03-level-mau.md)
 - [Hai mươi màn phối hợp và cách vẽ thêm màn](docs/06-hai-muoi-man.md)
+- [Tám màn lớn: dây, cờ lưu, camera theo khu](docs/07-tam-man-lon.md)
 - [Đưa game lên Internet](docs/05-dua-len-internet.md)
 - [Báo cáo kiểm thử và phiếu thử trên máy thật](docs/04-bao-cao-kiem-thu.md)
 
