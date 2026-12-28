@@ -8,8 +8,8 @@ import { settled, table } from './table.ts'
 
 const IDS = Object.keys(SKETCHES) as (keyof typeof SKETCHES)[]
 /** Màn có luật theo nguyên tố thì thử mọi cặp; các màn khác, cặp nào cũng như nhau. */
-const MIXED = new Set(['pioneer', 'shield', 'piggyback', 'ascent'])
-/** Chia hai mươi màn thành `of` phần để chạy song song. */
+const MIXED = new Set(['pioneer', 'shield', 'piggyback', 'ascent', 'tunnels', 'theater', 'smoke', 'thrones'])
+/** Chia các màn thành `of` phần để chạy song song. */
 export function worldTests(part: number, of: number) {
   IDS.forEach((id, i) => {
     if (i % of !== part) return

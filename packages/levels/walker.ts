@@ -143,7 +143,7 @@ export class Script {
     for (const [who, to] of Object.entries(plan)) {
       const role = this.role(who), spot = this.spot(to, role)
       // Mỗi nút giữ 6 nhịp nên có khi không dừng được đúng chỗ; nới thêm một chút.
-      const t = route(this.map, this.state, role, spot, tracks, undefined, this.keep) ?? (!spot.done && spot.near === this.near ? route(this.map, this.state, role, { ...spot, near: 0.3 }, tracks, undefined, this.keep) : null)
+      const t = route(this.map, this.state, role, spot, tracks, this.limit, this.keep) ?? (!spot.done && spot.near === this.near ? route(this.map, this.state, role, { ...spot, near: 0.3 }, tracks, this.limit, this.keep) : null)
       if (!t) throw new Error(`${who} (${role}) không tới được ${JSON.stringify(to)}: ${this.where()}`)
       tracks[role] = t
     }
@@ -178,6 +178,8 @@ export class Script {
     throw new Error(`không canh được nhịp: ${why}`)
   }
   near = 0.2
+  /** Tìm đường tối đa ngần này trạng thái. */
+  limit = 60000
   /** Bỏ qua mọi việc trước cờ này, dùng để chơi tiếp từ một cờ; -1 là không bỏ gì. */
   skip = -1
   /** Chờ cờ thứ n sáng; `onFlag` được báo ngay lúc đó. */

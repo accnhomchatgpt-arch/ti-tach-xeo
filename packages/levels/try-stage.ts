@@ -15,7 +15,7 @@ const starts: GameState[] = [createState(map, team)]
 
 const orders = (t: Role[]): Role[][] => (t.length < 2 ? [t] : t.flatMap((r) => orders(t.filter((q) => q !== r)).map((o) => [r, ...o])))
 function resume(map: LevelMap, from: GameState, n: number, seats: Role[]): string {
-  const p = new Script(map, seats, cloneState(from)), stop = new Error('xong'); p.skip = n - 1; p.patience = 1
+  const p = new Script(map, seats, cloneState(from)), stop = new Error('xong'); p.skip = n - 1; p.patience = 0; p.limit = 15000
   const seen = p.state.flag; if (n === 0) p.skip = -1
   p.onFlag = (k) => { if (k > n - 1) throw stop }
   // Về lại chỗ quanh cờ nếu còn đường, theo thứ tự của lời giải.
@@ -45,9 +45,11 @@ for (const [n, from] of starts.entries()) {
     if (s.flag >= n) { fine++; continue }
     let why = ''
     for (const seats of orders([...team])) { const w = resume(map, s, n, seats); if (!w) { why = ''; break } why ||= w }
+    // Màn có khói: đứng yên thì khói chạm và cả đội được về cờ, nên không bao giờ kẹt.
+    if (why && map.fog) { const z = cloneState(s), n0 = z.resets; if (z.fog === null) for (const l of Object.keys(z.levers)) z.levers[l] = true; for (let i = 0; i < 60 * 200 && z.resets === n0; i++) step(map, z, {}); if (z.resets > n0) why = '' }
     if (why) {
       // Kẹt thật thì để ai đó gặp nạn (khói) hoặc xin chơi lại; ghi ra để xem.
-      notes.push(`\n     #${seed} từ ${spot} ${JSON.stringify(s.crates.map((c) => [+c.x.toFixed(1), c.y]))}\n        ${why}`)
+      notes.push(''); console.log(`     #${seed} từ ${spot} ${JSON.stringify(s.crates.map((c) => [+c.x.toFixed(1), c.y]))}\n        ${why}`)
     } else fine++
   }
   if (notes.length) bad++

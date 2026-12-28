@@ -15,7 +15,7 @@ const THEATER = (first: string[], beats: string[][], m: string[], w: string[], l
   timer('lift', 3, all(sig('beat3'), aboard('lift', last.length))), ...['up1', 'low1'].map((id) => timer(id, 2.2, all(...m.map(beat)))), ...['up2', 'low2'].map((id) => timer(id, 2.2, all(...w.map(beat)))),
   latch('chord', all(...last), 1), timer('stage', 4, all(sig('chord'), aboard('stage', last.length))),
 ]
-const MACHINE = [latch('door2', held('m1', 'crate')), latch('pulse', held('m2', 'crate')), blink('hammer', 3, 1.8), latch('door3', held('m3', 'crate'))]
+const MACHINE = [latch('door2', held('m1', 'crate')), latch('pulse', held('m2', 'crate')), blink('hammer', 3, 1.8), latch('door3', held('m3', 'crate')), latch('spark', held('m4', 'crate'))]
 
 /** Tám màn lớn: nhiều khu nối tiếp, mỗi khu cần cả đội; có cờ lưu của cả đội giữa các chặng. */
 export const BIG = {
@@ -74,7 +74,7 @@ export const BIG = {
       const pan = (id: string, x: number, top: number, low: number, scale: string) => d.add(id, { kind: 'mover', x, y: top, w: 4, to: { x, y: low }, scale })
       d.air(1, 1, 94, 13)
       // Khu 1: cân hai đĩa đưa một người lên tầng trên.
-      d.rock(1, 11, 5, 3); d.rock(6, 13, 4, 1); d.rock(10, 11, 4, 3); d.spawn(11, 1.6, 2.6, 3.6); d.crate(4.7, 11, { min: 4.5, max: 7.5 })
+      d.rock(1, 11, 5, 3); d.rock(6, 13, 4, 1); d.rock(10, 11, 4, 3); d.ladder(13, 11, 3); d.spawn(11, 1.6, 2.6, 3.6); d.crate(4.7, 11, { min: 4.5, max: 7.5 })
       pan('pan1', 6, 9, 13, 'can1'); pan('pan2', 14, 9, 13, 'can1')
       d.rock(18, 8, 14, 1); d.door('door1', 20, 14, 5); d.plate('g1', 24, 8); d.plate('g2', 25, 14); d.door('door2', 28, 8, 7)
       // Khu 2: cầu bập bênh trên vực.
@@ -158,7 +158,7 @@ export const BIG = {
       d.air(33, 20, 30, 13); d.flag(56.5, 33); d.rock(33, 29, 13, 5); d.add('press', { kind: 'mover', x: 46, y: 33, w: 3, to: { x: 46, y: 29 } })
       d.plate('p1', 53, 33); d.plate('p2', 55, 33); d.plate('p3', 44, 29); d.beam('hammer', 41, 20, 1, 9, 'down'); d.plate('m3', 37, 29, true); d.rock(50, 27, 3, 1)
       // Phòng 4: thùng rơi xuống hố làm bậc và mở cửa ra.
-      d.air(1, 20, 32, 9); d.door('door3', 32, 29, 9); d.flag(28, 29); d.air(19, 29, 4, 3); d.plate('m4', 21.8, 32, true)
+      d.air(1, 20, 32, 9); d.door('door3', 32, 29, 9); d.flag(28, 29); d.air(19, 29, 4, 3); d.plate('m4', 21.8, 32, true); d.beam('spark', 19, 31, 4, 1, 'right')
       d.plate('e2', 14, 29); d.door('door4', 11, 29, 9); d.exits(29, 3, 5.5, 8)
       d.gem('fire', [3.5, 7.4], [43.5, 26]); d.gem('water', [21, 11.4], [60, 24]); d.gem('acid', [44, 8.5], [14.5, 26.4]); d.gem('team', [51.5, 26.4])
     }),
@@ -168,7 +168,7 @@ export const BIG = {
     hint3: ['Hai bạn giữ hai nút, một bạn đẩy thùng qua cửa đè lên nút của máy.', 'Một bạn giữ nút tắt tia dọc, hai bạn đi sát sau thùng. Rồi cả đội và thùng lên thang giữa.', 'Hai bạn giữ hai nút, một bạn cùng thùng lên máy ép, đẩy thùng qua lúc tia tắt.', 'Người ở trên giữ nút để đưa hai bạn lên.', 'Đẩy thùng rơi xuống hố, đè nút dưới hố, rồi dùng thùng làm bậc.'],
   },
   smoke: {
-    id: 'smoke', name: 'Tháp Khói Tím', ...NONE, fog: { when: lever('alarm'), from: 84, to: 9, speed: 0.45 },
+    id: 'smoke', name: 'Tháp Khói Tím', ...NONE, fog: { when: lever('alarm'), from: 88, to: 9, speed: 0.45 },
     shared: paper(1, 4, [[0, 3], [0, 2], [0, 1], [0, 0]], (d) => {
       // Tầng 1: gạt cần, khói dâng, giữ cửa cho nhau.
       d.air(1, 55, 30, 15); d.spawn(70, 5.5, 7.5, 9.5); d.lever('alarm', 2, 70); d.plate('r1', 9.2, 70); d.plate('r2', 7.2, 70); d.door('door1', 12, 70, 15); d.plate('r3', 15.7, 70)
