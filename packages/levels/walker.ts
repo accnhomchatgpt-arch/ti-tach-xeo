@@ -112,8 +112,9 @@ export class Script {
   /** Nút những người không có tên trong lệnh vẫn giữ, ví dụ đang ghì dây. */
   private keep: Partial<Record<Role, Input>> = {}
   /** Từ giờ những người này ghì chân mỗi khi không phải đi đâu; gọi không tên thì thôi ghì. */
-  brace(...who: string[]): this { this.keep = Object.fromEntries(who.map((w) => [this.role(w), pad({ down: true })])); return this }
+  brace(...who: string[]): this { if (this.skip < 0) this.keep = Object.fromEntries(who.map((w) => [this.role(w), pad({ down: true })])); return this }
   go(plan: Record<string, string | [number, number] | Spot>): this {
+    if (this.skip >= 0) return this
     for (let n = this.patience; n > 0; n--) try { return this.walk(plan) } catch { for (let i = 0; i < 25; i++) this.tick({}) }
     return this.walk(plan)
   }
@@ -130,12 +131,14 @@ export class Script {
   }
   /** Giữ nguyên các nút (L R J D) tới khi điều kiện đúng. */
   press(keys: Record<string, string>, until: (s: GameState) => boolean, seconds = 20): this {
+    if (this.skip >= 0) return this
     const inputs = Object.fromEntries(Object.entries(keys).map(([w, k]) => [this.role(w), pad({ left: k.includes('L'), right: k.includes('R'), jump: k.includes('J'), down: k.includes('D') })]))
     for (let i = 0; !until(this.state); i++) { if (i > seconds * 60) throw new Error(`chờ mãi không xong ${JSON.stringify(keys)}: ${this.where()} ${JSON.stringify(this.state.crates)}`); this.tick(inputs) }
     return this
   }
   /** Nút bấm tính lại mỗi nhịp theo tình hình, như người chơi vừa nhìn vừa bấm. */
   steer(keys: (s: GameState) => Record<string, string>, until: (s: GameState) => boolean, seconds = 20): this {
+    if (this.skip >= 0) return this
     for (let i = 0; !until(this.state); i++) { if (i > seconds * 60) throw new Error(`lái mãi không xong: ${this.where()}`); this.press(keys(this.state), ((n) => () => n++ > 0)(0)) }
     return this
   }
@@ -144,6 +147,7 @@ export class Script {
   mount(top: string, base: string): this { const b = this.at(base); return this.go({ [top]: { x: b.x, y: b.y - 1.4, near: 0.4, done: (_, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.y - (b.y - 1.4)) < 0.02 && Math.abs(p.x - b.x) < 0.4 } }) }
   /** Chờ lâu dần tới khi đoạn sau chạy trót lọt, dùng cho chỗ phải canh nhịp. */
   timed(run: (s: Script) => void, max = 200): this {
+    if (this.skip >= 0) return this
     let why = ''
     for (let wait = 0; wait <= max; wait += 10) {
       const s = new Script(this.map, this.team, cloneState(this.state)); s.keep = this.keep
@@ -151,7 +155,13 @@ export class Script {
     }
     throw new Error(`không canh được nhịp: ${why}`)
   }
+  /** Bỏ qua mọi việc trước cờ này, dùng để chơi tiếp từ một cờ; -1 là không bỏ gì. */
+  skip = -1
+  /** Chờ cờ thứ n sáng; `onFlag` được báo ngay lúc đó. */
+  flag(n: number): this { if (this.skip === n) { this.skip = -1; return this } this.wait((q) => q.flag === n); if (this.skip < 0) this.onFlag?.(n); return this }
+  onFlag?: (n: number) => void
   exits(): this {
+    if (this.skip >= 0) return this
     this.go(Object.fromEntries(this.team.map((r) => [r, 'exit'])))
     // Vướng nhau thì từng người đi lại.
     for (const r of this.team) if (!this.won && !this.at(r).atExit) this.go({ [r]: 'exit' })

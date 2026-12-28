@@ -173,7 +173,9 @@ export function climbRope(map: LevelMap, s: GameState, p: PlayerState, tug: Tug)
       if (Math.abs(gap) > 0.001) tug(p, Math.max(-v, Math.min(v, gap)), 0)
       tug(p, 0, -Math.min(v, q.sy > 0 ? Math.max(0.0005, p.y - q.y + 0.002) : v))
     }
-  } else { const n = unit(path[0]!, q); if (Math.hypot(q.x - path[0]!.x, q.y - path[0]!.y) > 0.6 && tug(p, n.x * v, n.y * v) < v * 0.5) tug(p, 0, -v) }
+  } else if (Math.hypot(q.x - path[0]!.x, q.y - path[0]!.y) > 0.6) { const n = unit(path[0]!, q); if (tug(p, n.x * v, n.y * v) < v * 0.5) tug(p, 0, -v) }
+  // Bạn đứng ngay sát mép: leo nốt tới ngang chân bạn rồi bước vào.
+  else if (mate.grounded) { if (p.y > mate.y - 0.002) tug(p, 0, -Math.min(v, p.y - mate.y + 0.002)); else tug(p, Math.max(-v, Math.min(v, mate.x - p.x)), 0) }
   // Vừa qua mép: chạm được mặt đất thì đứng lên luôn.
   if (!p.grounded) { const y = p.y; tug(p, 0, 0.06); if (!p.grounded) p.y = y; else p.hang = 0 }
   // Người giữ mà không ghì thì bị kéo lê dần ra mép.

@@ -98,6 +98,7 @@ export function aboard(map: LevelMap, s: GameState, id: string): number {
 
 /** Chừa mép tia một chút cho công bằng với người chơi. */
 const BEAM_EDGE = 0.3
+const PLUG = 0.6
 /** Phần đang nguy hiểm của một tia, hoặc null khi tia tắt. */
 export function beamBox(map: LevelMap, s: GameState, id: string): { x: number; y: number; w: number; h: number } | null {
   const b = map.barriers[id]
@@ -112,6 +113,8 @@ export function beamBox(map: LevelMap, s: GameState, id: string): { x: number; y
   for (const [k, d] of Object.entries(map.barriers)) if (d.kind === 'door' && s.barriers[k]! < 0.5) box(d.x, d.y, d.x + d.w, d.y + d.h)
   for (const c of s.crates) if (!c.lost) box(c.x - 0.5, c.y - 1, c.x + 0.5, c.y)
   for (const p of s.players) if (p.role === b.element && !p.dead) box(p.x - (down ? HALF : 0.1), p.y - C.BODY_H, p.x + (down ? HALF : 0.1), p.y)
+  // Người chịu được tia đứng sát gốc tia thì bịt hẳn, bạn đi qua được.
+  if (b.element && len < PLUG && s.players.some((p) => p.role === b.element)) len = 0
   return down ? { x: x0, y: b.y, w: x1 - x0, h: len } : { x: back ? b.x + b.w - len : b.x, y: y0, w: len, h: y1 - y0 }
 }
 

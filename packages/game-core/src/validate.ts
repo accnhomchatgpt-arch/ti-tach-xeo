@@ -27,7 +27,7 @@ export function validateMap(map: LevelMap): string[] {
   const walk = (e: Expr, where: string): void => {
     if ('all' in e) return e.all.forEach((x) => walk(x, where))
     if ('any' in e) return e.any.forEach((x) => walk(x, where))
-    if ('held' in e && (!known('plate')(e.held) || (e.by && !ROLES.includes(e.by as never)))) errors.push(`${where}: không có nút "${e.held}" hoặc nhân vật "${e.by}"`)
+    if ('held' in e && (!known('plate')(e.held) || (e.by && !ROLES.includes(e.by as never) && !(e.by === 'crate' && map.sensors[e.held]?.crates)))) errors.push(`${where}: không có nút "${e.held}" hoặc nhân vật "${e.by}"`)
     if ('not' in e) return walk(e.not, where)
     if ('aboard' in e && map.barriers[e.aboard]?.kind !== 'mover') errors.push(`${where}: không có nền di chuyển "${e.aboard}"`)
     if ('clock' in e && !(e.on > 0 && e.on < e.clock)) errors.push(`${where}: nhịp cần 0 < on < clock`)
