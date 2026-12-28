@@ -52,7 +52,7 @@ function floorBetween(w: World, role: Role, x: number, y0: number, y1: number, h
   // Cầu bập bênh: mặt cầu dốc nên đi lên dốc cũng phải được nâng theo.
   for (const k of w.planks) if (x > k.x && x < k.x + k.w) {
     const top = plankY(k, x)
-    if (top >= y0 - 0.12 && top <= y1 + EPS && (best === null || top < best) && overlapTop(w, role, x, top) === null) best = top
+    if (top >= y0 - 0.12 - Math.max(0, plankY({ ...k, slope: k.was }, x) - top) && top <= y1 + EPS && (best === null || top < best) && overlapTop(w, role, x, top) === null) best = top
   }
   // Đầu đồng đội cũng chỉ đỡ từ trên xuống.
   if (w.stack && self) for (const q of w.players) {

@@ -6,7 +6,7 @@ type Solve = (s: Script, three: boolean) => void
 type Spot2 = [number, number]
 const who = (s: Script) => ['1', '2', '3'].slice(0, s.team.length)
 /** Từng người đi tới chỗ của mình, những người còn lại ghì dây. */
-const hop = (s: Script, ...moves: [string, number, number][]) => { for (const [w, x, y] of moves) s.brace(...who(s).filter((o) => o !== w)).go({ [w]: { x, y, near: 0.2 } }) }
+const hop = (s: Script, ...moves: [string, number, number][]) => { for (const [w, x, y] of moves) s.brace(...who(s).filter((o) => o !== w)).go({ [w]: { x, y, near: s.near } }) }
 /**
  * Cả đội nối dây đi qua một dãy chỗ đứng. Máy tự xếp lượt (duyệt theo chiều rộng) sao cho lúc nào dây cũng đủ dài,
  * mỗi lượt một người sang chỗ kế bên. `goal` là chỗ dừng của từng người, mặc định cả đội tới chỗ cuối.
@@ -126,13 +126,12 @@ export const BIG_SOLUTIONS: Record<string, Solve> = {
     const mid = 48, cross = (go: string, hold: string, far: number) => {
       s.steer((q) => {
         const x = s.at(go).x, want = Math.min(47.4, 2 * mid - x), y = s.at(hold).x, d = want - y
-        return { [go]: x < far && (x < mid || Math.abs(q.movers.see!.at - 0.5) < 0.08) ? 'R' : '', [hold]: x < 46 || Math.abs(d) < 0.25 ? '' : d > 0 ? 'R' : 'L' }
-      }, () => s.at(go).x >= far && s.at(go).grounded && s.at(go).y < 14.1, 40)
-      s.go({ [hold]: [36, 14] })
+        return { [go]: x < far && (x < mid || Math.abs(q.movers.see!.at - 0.5) < 0.08 || s.at(go).y < 13) ? (x > 55.8 && q.time % 40 < 24 ? 'RJ' : 'R') : '', [hold]: x < 46 || Math.abs(d) < 0.25 ? '' : d > 0 ? 'R' : 'L' }
+      }, () => s.at(go).x >= far && s.at(go).grounded && s.at(go).y < 12.1, 40)
     }
-    s.go({ 2: [37, 14] }); cross('1', '2', 59.6)
-    if (three) { cross('3', '2', 59.6); s.go({ 1: 'k2', 3: 'k1' }) } else s.go({ 1: 'k1' })
-    s.wait((q) => Math.abs(q.movers.see!.at - 0.5) < 1e-6).go({ 2: [61, 14] })
+    s.go({ 2: [37, 14] }); cross('1', '2', 58.6)
+    if (three) { cross('2', '3', 58.6); s.go({ 1: 'k2', 2: 'k1' }) } else s.go({ 1: 'k1' })
+    s.wait((q) => Math.abs(q.movers.see!.at - 0.5) < 1e-6).go({ [three ? '3' : '2']: [61, 12] })
     s.go(three ? { 1: [65, 14], 2: [66, 14], 3: [67, 14] } : { 1: [65, 14], 2: [67, 14] }).flag(1)
     s.go({ 1: { x: 89, y: 11 } }).press({ 1: 'L' }, (q) => q.crates[1]!.y > 14.9).go({ 1: [82.5, 14] }).go({ 1: [73.5, 7] }).go({ 2: [75.5, 7] })
     if (three) s.go({ 3: 'spare' })
@@ -203,14 +202,14 @@ export const BIG_SOLUTIONS: Record<string, Solve> = {
     const cross = (go: string, stay: string) => {
       s.steer((q) => {
         const x = s.at(go).x, want = Math.max(16.6, 32 - x), d = want - s.at(stay).x
-        return { [go]: x > 6.8 && (x > 16.6 || x < 8.2 || s.at(stay).x < 23.5 && Math.abs(q.movers.see!.at - 0.5) < 0.1) ? 'L' : '', [stay]: x > 18 || Math.abs(d) < 0.25 ? '' : d > 0 ? 'R' : 'L' }
-      }, () => s.at(go).x <= 6.8 && s.at(go).grounded && s.at(go).y < 52.1, 40)
-      s.go({ [stay]: [25, 52] })
+        return { [go]: x > 4.8 && (x > 16.6 || x < 6.7 || s.at(stay).x < 25.5 && Math.abs(q.movers.see!.at - 0.5) < 0.1) ? 'L' : '', [stay]: x > 18 || Math.abs(d) < 0.25 ? '' : d > 0 ? 'R' : 'L' }
+      }, () => s.at(go).x <= 4.8 && s.at(go).grounded && s.at(go).y < 52.1, 40)
+      s.go({ [stay]: [27, 52] })
     }
     cross('1', '2'); if (three) { cross('3', '2'); s.go({ 1: 'k2', 3: 'k1' }) } else s.go({ 1: 'k1' })
-    s.wait((q) => Math.abs(q.movers.see!.at - 0.5) < 1e-6).go({ 2: [7.4, 52] })
+    s.wait((q) => Math.abs(q.movers.see!.at - 0.5) < 1e-6).go({ 2: [4, 52] })
     s.go({ 2: [4, 34] }).go({ 1: [5, 34] }); if (three) s.go({ 3: [6, 34] }); s.flag(1)
-    s.go({ 1: deck('sled', 1, 0.6)(s), ...c({ 2: deck('sled', 1, 0.7)(s) }) }).go({ [run]: 's1' }).wait((q) => q.movers.sled!.at === 1)
+    s.go({ 1: deck('sled', 1, 0.6)(s) }); if (three) s.go({ 2: deck('sled', 1, 0.7)(s) }); s.go({ [run]: 's1' }).wait((q) => q.movers.sled!.at === 1)
     s.go({ 1: [22.8, 34], ...c({ 2: [26, 34] }) }).go({ [run]: [8, 34] }).wait((q) => q.movers.sled!.at === 0).go({ [run]: deck('sled', 1, 0.6)(s) }).go({ 1: 's2' }).wait((q) => q.movers.sled!.at === 1).go({ [run]: [23, 34] })
     s.go({ [run]: { x: 27, y: 16, near: 0.7 } }).go({ 1: { x: 26, y: 16, near: 0.7 } }); if (three) s.go({ 2: { x: 27, y: 16, near: 0.9 } }); s.flag(2)
     // Người chịu được màu nào thì đứng chắn sát gốc tia cho các bạn đi qua.

@@ -83,6 +83,26 @@ export function alone(real: LevelMap, team: readonly Role[], role: Role, limit =
   return { exit: false, whole: true, spots: seen.size }
 }
 
+/** Như `alone` nhưng tính từ một cờ: một mình `role` có tới được `goal` không, khi các bạn đứng yên. Chết hoặc rơi thì coi như hết đường. */
+export function lonely(real: LevelMap, from: GameState, role: Role, goal: (p: PlayerState, s: GameState) => boolean, limit = 400000): { hit: boolean; whole: boolean; spots: number } {
+  // Tia chớp coi như luôn tắt, khói coi như chưa dâng: dễ hơn thật.
+  const map: LevelMap = { ...real, signals: JSON.parse(JSON.stringify(real.signals).replace(/\{"clock"[^}]*\}/g, '{"all":[]}')) as LevelMap['signals'] }
+  delete map.fog
+  const i = from.players.findIndex((p) => p.role === role), seen = new Set<string>(), first = cloneState(from); first.fog = null; first.saved = null
+  const stack = [first]
+  while (stack.length) {
+    if (seen.size > limit) return { hit: false, whole: false, spots: seen.size }
+    const at = stack.pop()!
+    for (const m of MOVES) {
+      const s = cloneState(at); let ok = true
+      for (let k = 0; k < HOLD && ok; k++) { step(map, s, { [role]: m }); if (goal(s.players[i]!, s)) return { hit: true, whole: true, spots: seen.size }; ok = s.phase === 'PLAYING' || s.phase === 'LEVEL_READY' }
+      const key = bodyKey(s.players[i]!, 2) + worldKey(map, s, 2) + s.players.map((p, j) => (j === i ? '' : `/${Math.round(p.x)},${Math.round(p.y)}`)).join('')
+      if (ok && !seen.has(key)) { seen.add(key); stack.push(s) }
+    }
+  }
+  return { hit: false, whole: true, spots: seen.size }
+}
+
 /** Chơi theo kịch bản. Người chơi gọi theo thứ tự xuất phát '1' '2' '3' hoặc theo nguyên tố. */
 export class Script {
   readonly state: GameState
@@ -121,7 +141,9 @@ export class Script {
   private walk(plan: Record<string, string | [number, number] | Spot>): this {
     const tracks: Partial<Record<Role, Input[]>> = {}
     for (const [who, to] of Object.entries(plan)) {
-      const role = this.role(who), t = route(this.map, this.state, role, this.spot(to, role), tracks, undefined, this.keep)
+      const role = this.role(who), spot = this.spot(to, role)
+      // Mỗi nút giữ 6 nhịp nên có khi không dừng được đúng chỗ; nới thêm một chút.
+      const t = route(this.map, this.state, role, spot, tracks, undefined, this.keep) ?? (!spot.done && spot.near === this.near ? route(this.map, this.state, role, { ...spot, near: 0.3 }, tracks, undefined, this.keep) : null)
       if (!t) throw new Error(`${who} (${role}) không tới được ${JSON.stringify(to)}: ${this.where()}`)
       tracks[role] = t
     }
@@ -155,6 +177,7 @@ export class Script {
     }
     throw new Error(`không canh được nhịp: ${why}`)
   }
+  near = 0.2
   /** Bỏ qua mọi việc trước cờ này, dùng để chơi tiếp từ một cờ; -1 là không bỏ gì. */
   skip = -1
   /** Chờ cờ thứ n sáng; `onFlag` được báo ngay lúc đó. */

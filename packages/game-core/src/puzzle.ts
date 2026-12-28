@@ -15,7 +15,7 @@ export interface World {
   over: Map<number, string>
   movers: { x: number; y: number; w: number; dy: number }[]
   /** Cầu bập bênh: mặt cầu tại x là y + (x - px) * slope. */
-  planks: { x: number; w: number; px: number; y: number; slope: number }[]
+  planks: { x: number; w: number; px: number; y: number; slope: number; /** Độ dốc ở nhịp trước. */ was: number }[]
   crates: CrateState[]
   players: PlayerState[]
   stack: boolean
@@ -242,11 +242,15 @@ export function stepPuzzle(
   for (const [id, b] of list) {
     if (b.kind === 'seesaw') {
       const m = s.movers[id]!, was = plankOf(b, m.at), on = s.players.filter((p) => p.grounded && p.x > b.x && p.x < b.x + b.w && Math.abs(p.y - plankY(was, p.x)) < 0.05)
-      const turn = on.reduce((n, p) => n + (p.x - was.px) / (b.w / 2), 0), aim = s.signals[id]?.on ? 0.5 : Math.min(1, Math.max(0, 0.5 + turn * 0.5)), rate = 0.35 * C.DT
+      const turn = on.reduce((n, p) => n + (p.x - was.px) / (b.w / 2), 0), lean = on.length ? Math.min(0.5, Math.max(-0.5, turn)) : m.wait ? m.dir * 0.5 : 0, aim = s.signals[id]?.on ? 0.5 : 0.5 + lean, rate = (on.length === 1 ? 3 : 1) * C.DT // đứng lệch nửa cánh là nghiêng hẳn; chỉ có một người thì đổ rất nhanh, nên một mình không qua được
       m.at = Math.abs(aim - m.at) <= rate ? aim : m.at + Math.sign(aim - m.at) * rate
+      // Nhấc chân lên thì cầu vẫn đổ theo đà cũ thêm một lúc rồi mới cân lại, nên không nhảy cóc qua được.
+      if (on.length) { m.dir = turn < 0 ? -1 : 1; m.wait = Math.abs(turn) > 0.05 ? 75 : 0 } else if (m.wait) m.wait--
       const now = plankOf(b, m.at)
-      w.planks.push(now)
+      w.planks.push({ ...now, was: was.slope })
       for (const p of on) { const dy = plankY(now, p.x) - p.y; if (dy) w.carry(p, 0, dy) }
+      // Mặt cầu đang lên gặp người ở trên không thì nâng luôn, không chui qua người.
+      for (const p of s.players) if (!on.includes(p) && p.x > b.x && p.x < b.x + b.w && p.y <= plankY(was, p.x) + 0.05 && p.y > plankY(now, p.x)) { w.carry(p, 0, plankY(now, p.x) - p.y); p.vy = Math.min(p.vy, 0) }
       continue
     }
     if (b.kind !== 'mover') continue

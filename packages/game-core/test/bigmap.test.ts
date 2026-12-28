@@ -49,7 +49,7 @@ it('cân hai đĩa: bên nặng xuống, bằng nhau thì ngang; quả cân đ�
 it('cầu bập bênh: đứng lệch thì nghiêng, đối xứng thì ngang, đi trên mặt dốc không rơi', () => {
   const see = { kind: 'seesaw', x: 4, y: 4, w: 12, drop: 2 } as const
   const { s, run, p } = room({ map: HALL, at: AT, more: { bench: see } })
-  Object.assign(p('fire'), { x: 14, y: 4 }); run({}, 150); expect(s.movers.bench!.at).toBeCloseTo(0.5 + (4 / 6) / 2, 2)
+  Object.assign(p('fire'), { x: 12, y: 4 }); run({}, 150); expect(s.movers.bench!.at).toBeCloseTo(0.5 + 2 / 6, 2)
   expect(p('fire').y).toBeCloseTo(plankY(plankOf(see, s.movers.bench!.at), p('fire').x), 5)
   run({ fire: 'L' }, 40); expect(p('fire').x).toBeLessThan(11.5); expect(p('fire').grounded).toBe(true)
   Object.assign(p('fire'), { x: 13, y: 4, vx: 0 }); s.movers.bench!.at = 0.5; Object.assign(p('water'), { x: 7, y: 4 }); run({}, 60); expect(s.movers.bench!.at).toBeCloseTo(0.5, 6); expect(p('water').y).toBeCloseTo(4, 5)

@@ -78,7 +78,7 @@ export const BIG = {
       pan('pan1', 6, 9, 13, 'can1'); pan('pan2', 14, 9, 13, 'can1')
       d.rock(18, 8, 14, 1); d.door('door1', 20, 14, 5); d.plate('g1', 24, 8); d.plate('g2', 25, 14); d.door('door2', 28, 8, 7)
       // Khu 2: cầu bập bênh trên vực.
-      d.flag(35, 14); d.air(38, 14, 20, 4); d.add('see', { kind: 'seesaw', x: 38, y: 14, w: 20, drop: 4 }); d.plate('k1', 60, 14); d.plate('k2', 62.5, 14)
+      d.flag(35, 14); d.air(38, 14, 20, 4); d.add('see', { kind: 'seesaw', x: 38, y: 14, w: 20, drop: 4 }); d.rock(58, 12, 6, 2); d.plate('k1', 60, 12); d.plate('k2', 62.5, 12)
       // Khu 3: ba đĩa phải nặng bằng nhau.
       d.flag(66, 14)
       for (const [i, x] of [69, 76, 82].entries()) { d.air(x, 14, 4, 1); pan(`pan${i + 3}`, x, 7, 15, 'can3') }
@@ -89,7 +89,7 @@ export const BIG = {
     coop2: { signals: [hold('door1', held('g1')), hold('door2', held('g2')), latch('see', held('k1')), latch('can3.lock', { balanced: 'can3' }, 1.5), latch('door3', sig('can3.lock'))] },
     coop3: { signals: [hold('door1', held('g1')), hold('door2', held('g2')), hold('see', all(held('k1'), held('k2'))), latch('can3.lock', all({ balanced: 'can3' }, held('spare')), 1.5), latch('door3', sig('can3.lock'))] },
     hint2: ['Bên nặng đi xuống. Đẩy thùng vào đĩa trái, {a} đứng cùng thùng, {b} đứng đĩa phải sẽ được nâng lên.', 'Trên và dưới giữ nút mở cửa cho nhau.', 'Cầu bập bênh: một người đi, người kia đứng phía đối diện để giữ cầu ngang.', 'Qua được thì giữ nút để khóa cầu cho bạn.', 'Ba đĩa phải nặng bằng nhau: một thùng và hai người.'],
-    hint3: ['Bên nặng đi xuống: hai bạn đứng đĩa trái để nâng một bạn ở đĩa phải.', 'Trên và dưới giữ nút mở cửa cho nhau.', 'Cầu bập bênh: từng người qua, luôn có người đứng phía đối diện làm đối trọng.', 'Hai người bên kia giữ hai nút để khóa cầu cho người cuối.', 'Ba đĩa nặng bằng nhau, và một người giữ nút dưới đất.'],
+    hint3: ['Bên nặng đi xuống: hai bạn đứng đĩa trái để nâng một bạn ở đĩa phải.', 'Trên và dưới giữ nút mở cửa cho nhau.', 'Cầu bập bênh: người đi trước, người sau làm đối trọng ở phía đối diện, rồi tới lượt bạn kế tiếp.', 'Hai người bên kia giữ hai nút để khóa cầu cho người cuối.', 'Ba đĩa nặng bằng nhau, và một người giữ nút dưới đất.'],
   },
   tunnels: {
     id: 'tunnels', name: 'Hai Đường Hầm', ...NONE,
@@ -174,13 +174,13 @@ export const BIG = {
       d.air(1, 55, 30, 15); d.spawn(70, 5.5, 7.5, 9.5); d.lever('alarm', 2, 70); d.plate('r1', 9.2, 70); d.plate('r2', 7.2, 70); d.door('door1', 12, 70, 15); d.plate('r3', 15.7, 70)
       d.plate('r4', 17.5, 70); d.door('door2', 20, 70, 15); d.plate('r5', 23.6, 70); d.ladder(28, 52, 18)
       // Tầng 2: cầu bập bênh.
-      d.air(1, 37, 30, 15); d.flag(27, 52); d.air(8, 52, 16, 3); d.add('see', { kind: 'seesaw', x: 8, y: 52, w: 16, drop: 3 }); d.plate('k1', 6.2, 52); d.plate('k2', 4.4, 52); d.ladder(2, 34, 18)
+      d.air(1, 37, 30, 15); d.flag(27.5, 52); d.air(6, 52, 20, 3); d.add('see', { kind: 'seesaw', x: 6, y: 52, w: 20, drop: 4 }); d.plate('k1', 5, 52); d.plate('k2', 3.4, 52); d.ladder(1, 34, 18)
       // Tầng 3: sàn trượt phải gọi về cho bạn.
       d.air(1, 19, 30, 15); d.flag(5, 34); d.air(9, 34, 13, 3); d.add('sled', { kind: 'mover', x: 9, y: 34, w: 2, to: { x: 20, y: 34 } }); d.plate('s1', 7, 34); d.plate('s2', 24, 34); d.ladder(28, 16, 18)
       // Đỉnh tháp: ai chịu được màu nào thì đi trước chắn tia màu đó.
       d.air(1, 1, 30, 15); d.flag(27, 16); d.rock(1, 1, 22, 12); d.beam('beam.fire', 17, 14, 5, 2, 'right', 'fire'); d.beam('beam.water', 11, 14, 5, 2, 'right', 'water'); d.beam('beam.acid', 6, 14, 4, 2, 'right', 'acid')
       d.rock(24, 14, 2, 1); d.rock(28, 11, 3, 1); d.exits(16, 1.8, 3.4, 5)
-      d.gem('fire', [18, 67.4], [12, 30.6]); d.gem('water', [16, 49], [25.5, 31.4]); d.gem('acid', [24, 67], [4.5, 49.4]); d.gem('team', [30, 10.4])
+      d.gem('fire', [18, 67.4], [12, 30.6]); d.gem('water', [16, 49], [25.5, 31.4]); d.gem('acid', [24, 67], [3.5, 49.4]); d.gem('team', [30, 10.4])
     }),
     coop2: { signals: [hold('door1', all(lever('alarm'), any(held('r1'), held('r3')))), hold('door2', any(held('r4'), held('r5'))), latch('see', held('k1')), hold('sled', any(held('s1'), held('s2'))), always('beam.$z')] },
     coop3: { signals: [hold('door1', all(lever('alarm'), any(all(held('r1'), held('r2')), held('r3')))), hold('door2', any(held('r4'), held('r5'))), hold('see', all(held('k1'), held('k2'))), hold('sled', any(held('s1'), held('s2')))] },
@@ -191,12 +191,12 @@ export const BIG = {
     id: 'thrones', name: 'Đền Ba Ngai', ...NONE,
     shared: paper(3, 2, [[1, 0], [0, 0], [2, 0], [1, 1], [0, 1]], (d) => {
       // Sảnh giữa. Ba ngai, sàn giữa nâng lên cửa ra.
-      d.air(33, 1, 30, 13); d.spawn(14, 38.5, 40.5, 54.5); d.plate('help', 38, 14); d.ladder(43, 14, 19)
+      d.air(33, 1, 30, 13); d.spawn(14, 38.5, 40.5, 54.5); d.plate('help', 38, 14);
       d.plate('t1', 35, 14); d.plate('t2', 41, 14); d.plate('t3', 61, 14, true); d.add('stage', { kind: 'mover', x: 45, y: 14, w: 6, to: { x: 45, y: 6 } }); d.rock(51, 6, 8, 1); d.exits(6, 53.5, 55.5, 57.5); d.crate(57, 14, { min: 53, max: 61.5 })
       // Cánh Lửa bên trái, cánh Nước bên phải, cánh Axít dưới hầm. Mỗi cánh có thùng để người khác làm thay.
       d.air(1, 1, 32, 13); d.pool('F', 13, 14, 6); d.bridge('bridge.fire', 13, 14, 6); d.crate(23, 14, { min: 9.5, max: 24 }); d.plate('T.fire', 9.5, 14, true); d.beam('beam.fire', 27, 1, 1, 13, 'down')
       d.air(63, 1, 32, 13); d.pool('W', 77, 14, 6); d.bridge('bridge.water', 77, 14, 6); d.crate(73, 14, { min: 72, max: 86.5 }); d.plate('T.water', 86.5, 14, true); d.beam('beam.water', 68, 1, 1, 13, 'down')
-      d.air(33, 19, 30, 14); d.pool('A', 51, 33, 6); d.bridge('bridge.acid', 51, 33, 6); d.crate(48, 33, { min: 47, max: 60.5 }); d.plate('T.acid', 60.5, 33, true); d.beam('beam.acid', 45, 19, 1, 14, 'down')
+      d.air(33, 19, 30, 14); d.ladder(43, 14, 19); d.pool('A', 51, 33, 6); d.bridge('bridge.acid', 51, 33, 6); d.crate(48, 33, { min: 47, max: 60.5 }); d.plate('T.acid', 60.5, 33, true); d.beam('beam.acid', 45, 19, 1, 14, 'down')
       // Đoạn dây cuối: chỉ mở khi ba cánh xong và cả đội đã xuống hầm.
       d.flag(39, 33); d.door('gate', 35, 33, 14); d.air(1, 19, 32, 11); d.air(6, 30, 27, 3); d.air(10, 33, 18, 3)
       d.rock(24, 32, 2, 4); d.rock(20, 31, 2, 5); d.rock(16, 31, 2, 5); d.rock(12, 32, 2, 4)
