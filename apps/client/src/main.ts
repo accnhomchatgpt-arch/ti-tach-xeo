@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { canDescend, ROLES, TICK_RATE, type GameState, type Role } from '@trio/game-core'
+import { canDescend, ROLES, ropeOn, TICK_RATE, type GameState, type Role } from '@trio/game-core'
 import { levels, nextLevel, type LevelId } from '@trio/levels'
 import { ANIMS, FEET, FRAME_W, drawCharacter, frameCanvas, type Anim } from './characters.ts'
 import { HINTS } from './hints.ts'
@@ -81,7 +81,7 @@ const mineToHear = (role: Role) => (view === 'solo' && !touch) || role === contr
 const tune = (s?: GameState) => { const play = view === 'solo' || view === 'match'; sound.music(play && (levelId === 'lab' || (levelId !== 'temple' && ORDER.indexOf(levelId) % 2 === 0)) ? 'lab' : 'temple', (play && scene.paused) || s?.phase === 'LEVEL_COMPLETE', play && s?.phase === 'PLAYING' && s.escape > 0) }
 function select(role: Role) { if (controls.active !== role) { controls.clear(); controls.active = role } scene.focus = role }
 
-const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' ? undefined : k }
+const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' ? undefined : k }
 let loaded = () => {}
 type Screen = 'solo' | 'home' | 'lobby' | 'match'
 /** Bản đóng gói một tệp không có máy chủ nên vào thẳng chế độ chơi thử. */
@@ -94,7 +94,7 @@ const scene: GameScene = new GameScene(levels[levelId], {
     tune(s)
     set($('clock'), clock(s.time))
     $('notice').hidden = s.phase !== 'PLAYER_DIED'
-    if (s.phase === 'PLAYER_DIED') set($('notice'), s.failed === 'timeout' ? 'Hết giờ! Cả đội thử lại nhé!' : 'Một đồng đội đã gặp nạn! Cả đội thử lại nhé!')
+    if (s.phase === 'PLAYER_DIED') set($('notice'), `${s.failed === 'timeout' ? 'Hết giờ!' : 'Một đồng đội đã gặp nạn!'} ${s.flag < 0 ? 'Cả đội thử lại nhé!' : 'Cả đội về cờ gần nhất nhé!'}`)
     // Đồng hồ đếm ngược chung: thoát hiểm, hoặc nút có thời gian khi việc cần làm chưa xong.
     const rush = scene.map.signals.find((r) => r.mode === 'timer' && !scene.map.barriers[r.id] && s.signals[r.id]!.on && !scene.map.signals.some((q) => JSON.stringify(q.when).includes(`"signal":"${r.id}"`) && s.signals[q.id]!.on))
     const left = s.phase !== 'PLAYING' ? 0 : s.escape > 0 ? s.escape : rush ? s.signals[rush.id]!.t : 0
@@ -108,7 +108,8 @@ const scene: GameScene = new GameScene(levels[levelId], {
       set(c.hint, p ? (p.atExit ? 'Đã tới cửa' : names ? (role === controls.active ? 'Bạn, dùng bộ phím nào cũng được' : names[role] ?? '') : keyHint(keys[role])) : 'Bấm để thêm vào')
     }
     const me = s.players.find((p) => p.role === controls.active)
-    downBtn.hidden = !(me && s.phase === 'PLAYING' && canDescend(scene.map, me))
+    const down = !!me && canDescend(scene.map, me), brace = !!me && ropeOn(scene.map, s)
+    downBtn.hidden = !(s.phase === 'PLAYING' && (down || brace)); downBtn.classList.toggle('brace', brace && !down)
   },
   onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? machineOf(e.id) : e.type === 'sensor' ? scene.map.sensors[e.id]?.kind : undefined),
   onCue: (cue, role) => sound.cue(cue, role && !mineToHear(role) ? 0.4 : 1),
@@ -127,7 +128,7 @@ function begin(roles: Role[] = scene.roles) {
   refreshMenu()
 }
 
-const size = () => ({ cols: scene.map.tiles[0]!.length, rows: scene.map.tiles.length })
+const size = () => ({ cols: scene.frame.w, rows: scene.frame.h })
 const game = new Phaser.Game({
   type: Phaser.AUTO, parent: 'stage', width: size().cols * T, height: size().rows * T, transparent: true, banner: false,
   audio: { noAudio: true }, input: { keyboard: false, mouse: false, touch: false }, render: { mipmapFilter: 'LINEAR_MIPMAP_LINEAR' },
@@ -148,7 +149,7 @@ function relayout() {
   const w = innerWidth, h = innerHeight
   const { stage, controls: c } = computeLayout({
     w, h, touch, aspect: size().cols / size().rows, insets: { top: px('paddingTop'), right: px('paddingRight'), bottom: px('paddingBottom'), left: px('paddingLeft') },
-    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left',
+    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope,
     bars: { top: 60, bottom: $('cards').offsetHeight },
   })
   put($('stage'), stage); scene.setDisplay(stage.w)

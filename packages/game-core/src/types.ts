@@ -17,23 +17,31 @@ export type Expr =
   | { signal: string }
   /** Đã nhặt đủ vật phẩm riêng của nhân vật, hoặc 'all' là của mọi người đang chơi. */
   | { collected: string }
+  /** Cờ thứ mấy đã sáng (tính từ 0). */
+  | { flag: number }
+  /** Mọi đĩa của một cân đều có người hoặc hộp, nặng bằng nhau và đang ngang nhau. */
+  | { balanced: string }
 
 /**
  * Tín hiệu có `id` trùng tên vật cản thì điều khiển vật cản đó; `<tên>.auto` cho thang máy tự lên khi có người bước vào.
  * hold: bật khi điều kiện còn đúng. latch: bật rồi giữ luôn. timer: giữ thêm `seconds` giây sau khi điều kiện hết đúng.
+ * pulse: bật `seconds` giây kể từ lúc điều kiện VỪA đúng; muốn bật lại phải thả ra rồi làm lại (dùng cho nút nhấn đồng thời).
  */
-export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer'; when: Expr; seconds?: number; holdSeconds?: number }
+export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer' | 'pulse'; when: Expr; seconds?: number; holdSeconds?: number }
 
 export interface Sensor { kind: 'plate' | 'lever'; x: number; y: number; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
 export type Barrier =
   | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number }
   /** Nền đứng được từ phía trên. Có `loop` thì chạy qua lại, không thì chạy tới `to` khi có tín hiệu và quay về khi mất. */
-  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean }
+  | { kind: 'mover'; x: number; y: number; w: number; to: { x: number; y: number }; speed?: number; loop?: boolean; /** Đĩa cân: các đĩa cùng tên nối với nhau, bên nặng hơn đi về phía `to`. */ scale?: string; /** Quả cân đặt sẵn trên đĩa. */ weight?: number }
+  /** Cầu bập bênh quanh trụ giữa; mỗi đầu lên xuống tối đa `drop` ô. Có tín hiệu cùng tên thì cầu bị khóa ngang. */
+  | { kind: 'seesaw'; x: number; y: number; w: number; drop: number }
   /**
    * Tia bắn từ mép vùng theo hướng `dir`, tới khi gặp đất, cửa đóng, hộp hoặc nhân vật cùng nguyên tố (người đó chắn cho bạn đứng sau).
    * Không có `element` thì nguy hiểm với mọi người. Tia luôn bật; có tín hiệu cùng tên thì tắt.
    */
   | { kind: 'beam'; x: number; y: number; w: number; h: number; dir: 'left' | 'right' | 'down'; element?: Role }
+export interface Box { x: number; y: number; w: number; h: number }
 export interface CrateSpot { x: number; y: number; /** Giới hạn tâm hộp, để không đẩy vào chỗ kẹt. */ min?: number; max?: number; /** Số người phải cùng đẩy. */ heavy?: number }
 
 /** Bản đồ đã ghép luật puzzle cho một đội cụ thể (xem compileLevel). Tọa độ tính bằng ô, trục y hướng xuống; vật thể neo ở giữa cạnh đáy. */
@@ -51,6 +59,15 @@ export interface LevelMap {
   signals: Signal[]
   /** Đứng được lên đầu nhau. Người đang cõng thì không nhảy được. */
   stack?: boolean
+  /** Cả đội nối dây theo thứ tự xuất phát, mỗi đoạn dài chừng này ô. Có tín hiệu tên 'rope' thì chỉ nối khi tín hiệu bật. */
+  rope?: number
+  /** Khu của màn lớn: camera đứng ở từng khu. Mọi khu nằm gọn trong `view`. */
+  areas?: Box[]
+  view?: { w: number; h: number }
+  /** Cờ lưu của cả đội, theo thứ tự. Sáng khi cả đội cùng đứng gần; có người gặp nạn thì cả đội về cờ gần nhất. */
+  flags?: { x: number; y: number }[]
+  /** Khói dâng từ hàng `from` lên hàng `to`, `speed` ô mỗi giây, bắt đầu khi điều kiện đúng. Chạm khói là gặp nạn. */
+  fog?: { when: Expr; from: number; to: number; speed: number }
   /** Khi điều kiện đúng lần đầu, cả đội có `seconds` giây để thoát; hết giờ thì làm lại màn. */
   escape?: { when: Expr; seconds: number }
 }
@@ -81,6 +98,10 @@ export interface PlayerState {
   jumpHeld: boolean
   /** Đang bay lên do nhảy, nên thả nút sẽ cắt ngắn cú nhảy. */
   rising: boolean
+  /** Trên dây: 0 không treo, 1 đang treo, 2 đang bám dây leo lên. */
+  hang: 0 | 1 | 2
+  /** Đang ghì chân để giữ dây. */
+  brace: boolean
   dead: boolean
   atExit: boolean
 }
@@ -96,7 +117,7 @@ export interface MoverState { /** 0 ở đầu, 1 ở cuối. */ at: number; dir
 export interface CrateState { x: number; y: number; vy: number; /** Lớn hơn 0: đang mất, còn từng này nhịp thì trở về. */ lost: number }
 
 /** Nguyên nhân chết: nguyên tố đã chạm, tia không nguyên tố, hoặc rơi khỏi bản đồ. */
-export type DeathCause = Role | 'laser' | 'fall'
+export type DeathCause = Role | 'laser' | 'fall' | 'fog'
 
 /** Toàn bộ trạng thái, chỉ gồm dữ liệu thuần để gửi qua mạng và tua lại được. */
 export interface GameState {
@@ -120,6 +141,11 @@ export interface GameState {
   crates: CrateState[]
   /** Số nhịp còn lại để thoát; -1 khi chưa bắt đầu. */
   escape: number
+  /** Độ cao mặt khói; null khi chưa có. */
+  fog: number | null
+  /** Cờ xa nhất đã sáng, -1 là chưa có; `saved` là cả màn đúng lúc cờ đó sáng (không sửa sau khi tạo). */
+  flag: number
+  saved: GameState | null
   /** Vì sao lượt này hỏng. */
   failed: 'death' | 'timeout' | null
 }
@@ -131,4 +157,5 @@ export type GameEvent =
   | { type: 'phase'; phase: LevelPhase }
   | { type: 'sensor'; id: string; on: boolean }
   | { type: 'signal'; id: string; on: boolean }
-  | { type: 'escape' | 'timeout' }
+  | { type: 'escape' | 'timeout' | 'fog' }
+  | { type: 'flag'; flag: number }

@@ -5,6 +5,8 @@ export interface CoopConfig {
   slots: string[]
   signals: Signal[]
   escape?: { when: Expr; seconds: number }
+  /** Độ dài mỗi đoạn dây nối trong chế độ này. */
+  rope?: number
   /** Chữ hiện trên nút trong chế độ này. */
   marks?: Record<string, string>
 }
@@ -29,5 +31,5 @@ export function compileLevel(file: LevelFile, team: readonly Role[]): LevelMap {
   config.slots.forEach((s, i) => { bind[s] = team[i]! })
   const { signals, escape } = JSON.parse(JSON.stringify({ signals: config.signals, escape: config.escape }).replace(/\$([a-z])/g, (all, s: string) => bind[s] || all)) as Pick<CoopConfig, 'signals' | 'escape'>
   if (config.marks) base.sensors = Object.fromEntries(Object.entries(base.sensors).map(([id, s]) => [id, config.marks![id] ? { ...s, mark: config.marks![id] } : s]))
-  return escape ? { ...base, signals, escape } : { ...base, signals }
+  return { ...base, signals, ...(escape && { escape }), ...(config.rope && { rope: config.rope }) }
 }

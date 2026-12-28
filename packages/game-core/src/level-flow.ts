@@ -1,4 +1,4 @@
-import { DIED_TICKS, RESETTING_TICKS } from './constants.ts'
+import { DIED_TICKS, FLAG_REACH, FOG_RELIEF, RESETTING_TICKS } from './constants.ts'
 import { createPuzzle } from './puzzle.ts'
 import { simulate, type Inputs } from './step.ts'
 import type { GameEvent, GameState, LevelMap, LevelPhase, Role } from './types.ts'
@@ -15,11 +15,11 @@ export function createState(map: LevelMap, roles: readonly Role[]): GameState {
       if (!s) throw new Error('Thiếu vị trí xuất phát')
       return {
         role, x: s.x, y: s.y, vx: 0, vy: 0, facing: 1, grounded: true, climbing: false,
-        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, dead: false, atExit: false,
+        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, dead: false, atExit: false,
       }
     }),
     gems: map.gems.map(() => false),
-    ...createPuzzle(map), escape: -1, failed: null,
+    ...createPuzzle(map), escape: -1, fog: null, flag: -1, saved: null, failed: null,
   }
 }
 
@@ -33,13 +33,27 @@ export const cloneState = (s: GameState): GameState => ({
 /**
  * Nơi DUY NHẤT đưa màn chơi về ban đầu. Thay toàn bộ trạng thái bằng một trạng thái mới tinh rồi chỉ giữ lại
  * vài trường liệt kê dưới đây, nên công tắc, cửa, thang máy... thêm vào GameState sau này tự động được reset.
+ * Màn có cờ lưu thì về đúng trạng thái của cả màn lúc cờ gần nhất sáng, thay vì về đầu.
  */
 function resetLevel(map: LevelMap, state: GameState): void {
-  const fresh = createState(map, state.players.map((p) => p.role))
+  const fresh = state.saved ? { ...cloneState(state.saved), saved: state.saved } : createState(map, state.players.map((p) => p.role))
   const held = state.players.map((p) => p.jumpHeld)
   Object.assign(state, fresh, { tick: state.tick, resets: state.resets + 1 })
   // Ai còn đang đè nút nhảy thì phải thả ra bấm lại, tránh tự nhảy ngay khi vào màn.
   state.players.forEach((p, i) => { p.jumpHeld = held[i]! })
+}
+
+/** Cờ sáng khi cả đội cùng đứng vững quanh nó. Chụp lại cả màn, chỉ dừng người lại. */
+function raiseFlag(map: LevelMap, state: GameState, events: GameEvent[]): void {
+  const n = map.flags!.findLastIndex((f) => state.players.every((p) => p.grounded && !p.dead && Math.abs(p.x - f.x) < FLAG_REACH && Math.abs(p.y - f.y) < 1.1))
+  if (n <= state.flag) return
+  state.flag = n
+  if (state.fog !== null) state.fog = Math.max(state.fog, map.flags![n]!.y + FOG_RELIEF)
+  const saved = cloneState(state)
+  saved.saved = null
+  for (const p of saved.players) Object.assign(p, { vx: 0, vy: 0, jumpBuffer: 0, coyote: 0, brace: false, hang: 0 })
+  state.saved = saved
+  events.push({ type: 'flag', flag: n })
 }
 
 /**
@@ -65,7 +79,10 @@ export function step(map: LevelMap, state: GameState, inputs: Inputs, guess = fa
     state.time++
     // Cái chết luôn được xét trước chiến thắng: cùng một nhịp thì tính là thua.
     if (simulate(map, state, inputs, events, guess)) { state.failed ??= 'death'; enter('PLAYER_DIED') }
-    else if (!guess && state.players.every((p) => p.atExit)) enter('LEVEL_COMPLETE')
+    else if (!guess) {
+      if (map.flags) raiseFlag(map, state, events)
+      if (state.players.every((p) => p.atExit)) enter('LEVEL_COMPLETE')
+    }
     return events
   }
 

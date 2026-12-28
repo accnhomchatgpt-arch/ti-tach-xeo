@@ -32,19 +32,28 @@ export function validateMap(map: LevelMap): string[] {
     if ('aboard' in e && map.barriers[e.aboard]?.kind !== 'mover') errors.push(`${where}: không có nền di chuyển "${e.aboard}"`)
     if ('clock' in e && !(e.on > 0 && e.on < e.clock)) errors.push(`${where}: nhịp cần 0 < on < clock`)
     if ('lever' in e && !known('lever')(e.lever)) errors.push(`${where}: không có cần "${e.lever}"`)
+    if ('flag' in e && !map.flags?.[e.flag]) errors.push(`${where}: không có cờ ${e.flag}`)
+    if ('balanced' in e && !Object.values(map.barriers).some((b) => b.kind === 'mover' && b.scale === e.balanced)) errors.push(`${where}: không có cân "${e.balanced}"`)
     if ('signal' in e && !seen.has(e.signal)) errors.push(`${where}: tín hiệu "${e.signal}" phải khai báo trước`)
     if ('collected' in e && e.collected !== 'all' && !ROLES.includes(e.collected as never)) errors.push(`${where}: vật phẩm của "${e.collected}"?`)
   }
   for (const s of map.signals) {
     if (seen.has(s.id)) errors.push(`Trùng tín hiệu "${s.id}"`)
     walk(s.when, s.id); seen.add(s.id)
-    if (s.mode === 'timer' && !s.seconds) errors.push(`${s.id}: timer cần seconds`)
+    if ((s.mode === 'timer' || s.mode === 'pulse') && !s.seconds) errors.push(`${s.id}: ${s.mode} cần seconds`)
   }
   if (map.escape) walk(map.escape.when, 'escape')
+  if (map.fog) walk(map.fog.when, 'fog')
+  map.flags?.forEach((f, i) => { if (map.tiles[f.y]?.[Math.floor(f.x)] !== '#' || map.tiles[f.y - 1]?.[Math.floor(f.x)] === '#') errors.push(`Cờ ${i} không đứng trên nền đất`) })
+  if (map.areas) {
+    if (!map.view) errors.push('Màn có khu thì cần view')
+    for (const [i, a] of map.areas.entries()) if (map.view && (a.w > map.view.w || a.h > map.view.h)) errors.push(`Khu ${i} lớn hơn khung nhìn`)
+    for (let y = 0; y < map.tiles.length; y++) for (let x = 0; x < width; x++) if (map.tiles[y]![x] !== '#' && !map.areas.some((a) => x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h)) { errors.push(`Ô ${x},${y} không thuộc khu nào`); return errors }
+  }
   return errors
 }
 
-const PUZZLE_KEYS = new Set(['slots', 'signals', 'escape', 'marks'])
+const PUZZLE_KEYS = new Set(['slots', 'signals', 'escape', 'marks', 'rope'])
 /** Kiểm tra cả tệp: bản đồ, và hai bộ luật với mọi cách phân vai. */
 export function validateLevel(file: LevelFile): string[] {
   const errors: string[] = []

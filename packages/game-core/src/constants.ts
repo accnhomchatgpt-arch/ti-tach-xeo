@@ -46,3 +46,18 @@ export const MOVER_WAIT = 60
 export const PUSH_SPEED = 3
 /** Hộp rơi xuống hồ thì trở về chỗ cũ sau từng này nhịp. */
 export const CRATE_RETURN_TICKS = 60
+
+// ---------- Dây nối ----------
+export const BRACE_LOAD = 3
+/** Leo dây, và tốc độ người giữ bị kéo lê khi bạn leo mà mình không ghì. */
+export const ROPE_CLIMB = 3
+export const ROPE_DRAG = 1.5
+/** Lực đung đưa khi đang treo; yếu hơn trọng lực nên phải lắc theo nhịp. */
+export const SWING_ACCEL = 11
+export const SWING_MAX = 10
+/** Mỗi nhịp dây không dịch một người quá chừng này ô, nên không bao giờ xuyên đất. */
+export const ROPE_CAP = 0.3
+/** Khoảng cách tới cờ để được tính là đã tới. */
+export const FLAG_REACH = 3
+/** Cờ sáng thì khói lùi xuống dưới cờ ít nhất chừng này ô. */
+export const FOG_RELIEF = 9

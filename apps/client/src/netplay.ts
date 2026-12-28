@@ -1,4 +1,4 @@
-import { BODY_H, BODY_W, cloneState, DT, moverPos, step, TICK_RATE, type GameEvent, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
+import { BODY_H, BODY_W, cloneState, DT, moverPos, plankOf, plankY, ropeOn, ropePath, step, TICK_RATE, type GameEvent, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
 import { checksum, maskOf, packInput, unpackInput, type Frames } from '@trio/protocol'
 
 /** Đồng đội được vẽ trễ chừng này nhịp (100 ms) để chuyển động luôn mượt. */
@@ -20,10 +20,10 @@ export interface NetOptions {
 export interface NetView { state: GameState; prev: GameState; k: number; events: GameEvent[] }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-/** Số liệu cần làm mượt khi lời đoán được sửa lại: vị trí của mình, nền di chuyển, hộp. */
+/** Số liệu cần làm mượt khi lời đoán được sửa lại: vị trí của mình, nền di chuyển, hộp, rồi tới đồng đội (chỉ hiện khi cõng nhau hay căng dây). */
 function dials(s: GameState, me: number): number[] {
   const p = s.players[me]!
-  return [p.x, p.y, ...Object.values(s.movers).map((m) => m.at), ...s.crates.flatMap((c) => [c.x, c.y])]
+  return [p.x, p.y, ...Object.values(s.movers).map((m) => m.at), ...s.crates.flatMap((c) => [c.x, c.y]), ...s.players.flatMap((q, i) => (i === me ? [] : [q.x, q.y]))]
 }
 function turn(s: GameState, me: number, by: number[]) {
   const p = s.players[me]!
@@ -31,6 +31,7 @@ function turn(s: GameState, me: number, by: number[]) {
   p.x += by[0]!; p.y += by[1]!
   for (const m of Object.values(s.movers)) m.at = clamp(m.at + by[i++]!, 0, 1)
   for (const c of s.crates) { c.x += by[i++]!; c.y += by[i++]! }
+  for (const [k, q] of s.players.entries()) if (k !== me) { q.x += by[i++]!; q.y += by[i++]! }
 }
 
 /**
@@ -59,6 +60,7 @@ export class Netplay {
   /** Đang tạm dừng hoặc chưa nhận trạng thái đầu tiên. */
   halted = true
   private stackNear: number[] = []
+  private tied = 0
   /** Thống kê để kiểm thử và chẩn đoán. */
   stats = { resyncs: 0, rollbacks: 0, biggestFix: 0 }
 
@@ -132,8 +134,8 @@ export class Netplay {
       this.viewTick += dt * TICK_RATE * (1 + clamp((this.sure.tick - VIEW_DELAY - this.viewTick) * 0.05, -0.5, 1))
       if (Math.abs(this.sure.tick - VIEW_DELAY - this.viewTick) > 40) this.viewTick = this.sure.tick - VIEW_DELAY
       this.viewTick = Math.min(this.viewTick, this.sure.tick)
-      const fade = Math.exp(-dt / SMOOTH)
-      this.offset = this.offset.map((v) => (Math.abs(v) < 0.001 ? 0 : v * fade))
+      const fade = Math.exp(-dt / SMOOTH), slow = Math.exp(-dt / (SMOOTH * 2)), mates = this.offset.length - (this.guess.players.length - 1) * 2
+      this.offset = this.offset.map((v, i) => (Math.abs(v) < 0.001 ? 0 : v * (i < mates ? fade : slow)))
     }
     const events = this.events; this.events = []
     return { ...this.compose(dt), events }
@@ -177,7 +179,7 @@ export class Netplay {
     const now = dials(this.guess, this.index), diff = shown.map((v, i) => v - now[i]!)
     this.stats.biggestFix = Math.max(this.stats.biggestFix, Math.hypot(diff[0]!, diff[1]!))
     // Dịch chuyển lớn là do cả đội làm lại màn: hiện ngay ở chỗ mới.
-    this.offset = this.guess.phase !== 'PLAYING' || Math.hypot(diff[0]!, diff[1]!) > 3 ? diff.map(() => 0) : diff.map((d) => (Math.abs(d) > 3 ? 0 : d))
+    this.offset = this.guess.phase !== 'PLAYING' || Math.hypot(diff[0]!, diff[1]!) > 3 ? diff.map(() => 0) : diff.map((d, i) => (Math.abs(d) > (i < diff.length - (this.guess.players.length - 1) * 2 ? 3 : 12) ? 0 : d))
   }
 
   private compose(dt: number): Omit<NetView, 'events'> {
@@ -189,6 +191,7 @@ export class Netplay {
     const b = this.history.find((h) => h.tick === a.tick + 1) ?? a
     const lerp = (x: number, y: number) => (Math.abs(y - x) > 1 ? y : x + (y - x) * f)
 
+    const told = state.players.map((p, i) => { const q = prev.players[i]!; return { ...p, x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k } })
     state.players.forEach((_, i) => {
       if (i === this.index) return
       // Cả đội vừa về vạch xuất phát: đồng đội cũng về ngay, không nán lại chỗ gặp nạn.
@@ -202,14 +205,31 @@ export class Netplay {
         shown.x += here.x - then.x; shown.y += here.y - then.y
         break
       }
+      // Trên cầu bập bênh cũng vậy: chân bám mặt cầu đang hiện.
+      if (q.grounded) for (const [id, bar] of Object.entries(map.barriers)) if (bar.kind === 'seesaw' && q.x > bar.x && q.x < bar.x + bar.w) {
+        const on = plankY(plankOf(bar, b.movers[id]!.at), q.x)
+        if (Math.abs(q.y - on) < 0.06) shown.y = plankY(plankOf(bar, prev.movers[id]!.at + (state.movers[id]!.at - prev.movers[id]!.at) * k), shown.x)
+      }
       // Đang cõng nhau thì cả chồng người theo cùng một lời đoán, để chân không trượt khỏi đầu bạn.
       if (map.stack) {
         const g = this.guess.players[i]!, me = this.guess.players[this.index]!, up = Math.abs(Math.abs(g.y - me.y) / BODY_H - Math.round(Math.abs(g.y - me.y) / BODY_H)) < 0.05 && Math.abs(g.y - me.y) > 1
-        const w = this.stackNear[i] = clamp((this.stackNear[i] ?? 0) + (up && g.grounded && me.grounded && Math.abs(g.x - me.x) < 1.25 ? dt : -dt) / 0.15, 0, 1), was = this.before.players[i]!
-        if (w) { const gx = was.x + (g.x - was.x) * k, gy = was.y + (g.y - was.y) * k; shown.x += (gx - shown.x) * w; shown.y += (gy - shown.y) * w }
+        const w = this.stackNear[i] = clamp((this.stackNear[i] ?? 0) + (up && g.grounded && me.grounded && Math.abs(g.x - me.x) < 1.25 ? dt : -dt) / 0.15, 0, 1), p = told[i]!
+        if (w) { shown.x += (p.x - shown.x) * w; shown.y += (p.y - shown.y) * w }
       }
       state.players[i] = shown; prev.players[i] = shown
     })
+    // Dây sắp căng thì mọi người trên dây cũng theo cùng một lời đoán, để dây không giật hay dãn trên hình.
+    if (ropeOn(map, this.guess)) {
+      const g = this.guess.players, waist = (p: { x: number; y: number }) => ({ x: p.x, y: p.y - BODY_H / 2 }), L = map.rope!
+      const taut = g.slice(1).some((q, n) => { const path = ropePath(map, waist(g[n]!), waist(q), L * 1.8); return !path || path.slice(1).reduce((d, v, i) => d + Math.hypot(v.x - path[i]!.x, v.y - path[i]!.y), 0) > L * 0.86 })
+      const w = this.tied = clamp(this.tied + (taut ? dt : -dt) / 0.2, 0, 1)
+      if (w && b.resets === this.guess.resets) state.players.forEach((shown, i) => {
+        if (i === this.index) return
+        const p = told[i]!
+        shown.x += (p.x - shown.x) * w; shown.y += (p.y - shown.y) * w
+        if (w > 0.5) { shown.hang = p.hang; shown.grounded = p.grounded }
+      })
+    }
     // Hộp ở gần mình thì theo lời đoán (đẩy là đi ngay), ở xa thì theo đồng đội đang đẩy nó.
     const mine = this.guess.players[this.index]!
     state.crates.forEach((c, i) => {

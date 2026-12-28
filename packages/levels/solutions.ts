@@ -1,11 +1,13 @@
 // Lời giải dùng để KIỂM THỬ hai mươi màn. Không có trong bản phát hành.
 import type { GameState, PlayerState, Role } from '@trio/game-core'
+import { BIG_SOLUTIONS } from './big-solutions.ts'
 import type { Script } from './walker.ts'
 
 const GEM: Record<string, [number, number, number]> = { fire: [6.5, 8, 3.5], water: [12.5, 10, 5.5], acid: [18.5, 8, 3.5] }
 type Solve = (s: Script, three: boolean) => void
 /** '1' '2' '3' là người theo thứ tự xuất phát. */
 export const SOLUTIONS: Record<string, Solve> = {
+  ...BIG_SOLUTIONS,
   relay: (s, three) => {
     if (!three) return void s.go({ 1: 'a' }).go({ 2: 'b' }).go({ 1: 'c' }).go({ 2: 'd' }).go({ 1: 'f' }).go({ 2: 'k' }).go({ 1: 'exit' }).go({ 2: 'exit' })
     s.go({ 1: 'a' }).go({ 2: 'b', 3: [14.5, 10] }).go({ 1: 'c' }).go({ 3: 'd' }).go({ 1: 'f', 2: 'h' }).go({ 3: 'k' }).go({ 1: 'exit', 2: 'exit' }).go({ 3: 'exit' })

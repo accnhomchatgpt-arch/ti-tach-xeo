@@ -34,10 +34,12 @@ export function drawBackdrop(c: Ctx, W: number, H: number) {
   c.fillStyle = '#dff5f070'; c.fillRect(0, 0, W, H)
 }
 
-export function drawTerrain(c: Ctx, map: LevelMap) {
+/** Vẽ đất. `part` giới hạn vào một vùng ô, để màn lớn được chia thành nhiều tấm vừa sức điện thoại. */
+export function drawTerrain(c: Ctx, map: LevelMap, part?: { x: number; y: number; w: number; h: number }) {
   const at = (x: number, y: number) => map.tiles[y]?.[x] ?? '#'
   const H = map.tiles.length, W = map.tiles[0]!.length
-  const each = (fn: (x: number, y: number, t: string) => void) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) fn(x, y, at(x, y)) }
+  const x0 = Math.max(0, (part?.x ?? 0) - 2), x1 = Math.min(W, part ? part.x + part.w + 2 : W), y0 = Math.max(0, (part?.y ?? 0) - 2), y1 = Math.min(H, part ? part.y + part.h + 2 : H)
+  const each = (fn: (x: number, y: number, t: string) => void) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) fn(x, y, at(x, y)) }
   // Bóng đổ nhẹ tạo chiều sâu
   c.save(); c.shadowColor = '#23315c55'; c.shadowBlur = 14; c.shadowOffsetY = 7; c.fillStyle = '#c58a4a'
   c.beginPath(); each((x, y, t) => { if (t === '#' || 'FWA'.includes(t)) c.rect(x, y, 1, 1) }); c.fill(); c.restore()
@@ -90,7 +92,7 @@ export function drawTerrain(c: Ctx, map: LevelMap) {
     }
   })
   // Vực: tối dần xuống đáy, để biết là rơi xuống thì không lên được.
-  for (let x = 0; x < W; x++) if (at(x, H - 1) === '.') {
+  for (let x = x0; x < x1; x++) if (at(x, H - 1) === '.') {
     const g = c.createLinearGradient(0, H - 3, 0, H); g.addColorStop(0, '#23315c00'); g.addColorStop(0.55, '#23315c99'); g.addColorStop(1, '#141c3af0')
     c.fillStyle = g; c.fillRect(x - 0.01, H - 3, 1.02, 3)
   }

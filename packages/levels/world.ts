@@ -1,4 +1,5 @@
 import type { Barrier } from '@trio/game-core'
+import { BIG } from './big.ts'
 import { all, always, any, draw, held, hold, latch, lever, not, sig, timer, type Sketch } from './draw.ts'
 
 /** Hai mươi màn, khó dần. Mỗi màn một cách phối hợp riêng; bản đồ chung cho 2 và 3 người, chỉ khác luật. */
@@ -457,5 +458,6 @@ export const SKETCHES = {
     hint2: ['Kiệu bạn lên bậc cao giữ nút mở cửa.', 'Đủ hai người thì thang mới chạy.', 'Trên đường đi, tia màu nào tới thì người màu đó đứng sát nguồn tia mà chắn.'],
     hint3: ['Kiệu một bạn lên bậc cao giữ nút mở cửa.', 'Đủ ba người thì thang mới chạy.', 'Tia lửa từ trái, tia nước từ phải, tia axít từ trái: đổi chỗ kịp để chắn cho nhau.'],
   },
+  ...BIG,
 } satisfies Record<string, Sketch>
 export { draw }

@@ -11,6 +11,8 @@ export interface LayoutInput {
   /** 0 thấp, 1 vừa, 2 cao. */
   lift: number
   swap: boolean
+  /** Màn nối dây: nút xuống thành nút ghì, hiện suốt nên phải có chỗ riêng. */
+  brace?: boolean
   /** Chỉ dùng cho máy tính: chiều cao thanh trên và thanh dưới. */
   bars: { top: number; bottom: number }
 }
@@ -69,18 +71,18 @@ export function computeLayout(o: LayoutInput): Layout {
   }
 
   // Màn hình hẹp thì nút bớt bề ngang vừa đủ để không chạm cụm thông tin ở giữa.
-  const chipsW = CHIP_W * 3 + PAD * 2, total = BAR_W + GAP + chipsW
+  const chipsW = CHIP_W * 3 + PAD * 2, hold = o.brace ? 56 + GAP : 0, total = BAR_W + GAP + chipsW + hold
   const k = Math.min(o.size, (w - edgeL - edgeR - GAP * 3 - total) / 200)
   const aw = 60 * k, jw = 80 * k, dw = aw * 2 + GAP, [nl, nr] = o.swap ? [jw, dw] : [dw, jw]
   const y = base - dockH, dx = o.swap ? w - edgeR - dw : edgeL, left = { x: dx, y, w: aw, h: dockH }
   const hudX = edgeL + nl + GAP, hudR = w - edgeR - nr - GAP, hudY = y + (dockH - HUD_H) / 2
-  const x0 = hudX + (hudR - hudX - total) / 2
+  const x0 = hudX + (hudR - hudX - total) / 2 + (o.swap ? 0 : hold)
   const zoneTop = dock.y + dock.h
   return {
     stage: dock, controls: {
       place: 'dock', left, right: { ...left, x: dx + aw + GAP }, jump: { x: o.swap ? edgeL : w - edgeR - jw, y, w: jw, h: dockH },
       // Nút xuống chỉ hiện khi ở thang, lúc đó tạm nằm đè lên đồng hồ chứ không che khung chơi.
-      down: { x: o.swap ? x0 + total - downD : x0, y: hudY - (downD - HUD_H) / 2, w: downD, h: downD },
+      down: { x: o.swap ? x0 + total - downD : x0 - hold, y: hudY - (downD - HUD_H) / 2, w: downD, h: downD },
       bar: { x: o.swap ? x0 + chipsW + GAP : x0, y: hudY, w: BAR_W, h: HUD_H }, chips: { x: o.swap ? x0 : x0 + BAR_W + GAP, y: hudY, w: chipsW, h: HUD_H },
       dirZone: { x: o.swap ? hudR : 0, y: zoneTop, w: o.swap ? w - hudR : hudX, h: h - zoneTop }, jumpZone: { x: o.swap ? 0 : hudR, y: zoneTop, w: o.swap ? hudX : w - hudR, h: h - zoneTop },
     },

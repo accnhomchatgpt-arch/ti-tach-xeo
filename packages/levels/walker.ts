@@ -33,12 +33,12 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12) => {
   for (const c of s.crates) k += `;${Math.round(c.x * 2)},${Math.round(c.y)}`
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
 }
-const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.jumpHeld ? 1 : 0}`
+const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.hang}${p.jumpHeld ? 1 : 0}`
 interface Node { s: GameState; from: Node | null; move: number; ticks: number }
 const track = (n: Node) => { const out: Input[] = []; for (let k: Node | null = n; k?.from; k = k.from) for (let i = 0; i < HOLD; i++) out.unshift(MOVES[k.move]!); return out }
 
 /** Tìm chuỗi nút để một người tới đích trong khi những người khác làm đúng theo `others`. */
-export function route(map: LevelMap, start: GameState, role: Role, to: Spot, others: Partial<Record<Role, Input[]>>, limit = 60000): Input[] | null {
+export function route(map: LevelMap, start: GameState, role: Role, to: Spot, others: Partial<Record<Role, Input[]>>, limit = 60000, keep: Partial<Record<Role, Input>> = {}): Input[] | null {
   const far = field(map, to.x, to.y), i = start.players.findIndex((p) => p.role === role), near = to.near ?? 0.3
   const done: Done = to.done ?? ((_, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - to.x) < near && Math.abs(p.y - to.y) < 0.35)
   const guess = (p: PlayerState) => { const x = Math.floor(p.x), y = Math.min(map.tiles.length - 1, Math.max(0, Math.ceil(p.y - 0.01) - 1)); return ((far[y]?.[x] ?? 99) === Infinity ? 99 : far[y]?.[x] ?? 99) * 10 + Math.abs(p.x - to.x) }
@@ -50,8 +50,8 @@ export function route(map: LevelMap, start: GameState, role: Role, to: Spot, oth
     for (let m = 0; m < MOVES.length; m++) {
       const s = cloneState(n.s); let ok = true
       for (let k = 0; k < HOLD && ok; k++) {
-        const inputs: Partial<Record<Role, Input>> = { [role]: MOVES[m]! }
-        for (const [r, t] of Object.entries(others) as [Role, Input[]][]) if (r !== role) inputs[r] = t[n.ticks + k] ?? MOVES[0]!
+        const inputs: Partial<Record<Role, Input>> = { ...keep, [role]: MOVES[m]! }
+        for (const [r, t] of Object.entries(others) as [Role, Input[]][]) if (r !== role) inputs[r] = t[n.ticks + k] ?? keep[r] ?? MOVES[0]!
         step(map, s, inputs)
         ok = s.phase === 'PLAYING' || s.phase === 'LEVEL_READY' || s.phase === 'LEVEL_COMPLETE'
       }
@@ -93,7 +93,8 @@ export class Script {
   role(who: string): Role { return this.team[Number(who) - 1] ?? (who as Role) }
   at(who: string): PlayerState { return this.state.players.find((p) => p.role === this.role(who))! }
   where(): string { return this.state.players.map((p) => `${p.role} (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`).join(', ') + ` ${this.state.phase} ${(this.state.time / 60).toFixed(1)}s` }
-  private tick(inputs: Partial<Record<Role, Input>>) {
+  private tick(given: Partial<Record<Role, Input>>) {
+    const inputs = { ...this.keep, ...given }
     if (this.state.phase === 'LEVEL_COMPLETE') return
     this.log.push(inputs); step(this.map, this.state, inputs)
     if (this.state.phase === 'PLAYER_DIED') throw new Error(`có người chết: ${this.where()}`)
@@ -108,6 +109,10 @@ export class Script {
   /** Mọi người trong `plan` cùng đi tới chỗ của mình; ai tới rồi thì đứng yên. */
   /** Đường bị chặn thì chờ thêm chút rồi thử lại (canh nhịp, chờ cửa), tối đa ngần này lần. */
   patience = 0
+  /** Nút những người không có tên trong lệnh vẫn giữ, ví dụ đang ghì dây. */
+  private keep: Partial<Record<Role, Input>> = {}
+  /** Từ giờ những người này ghì chân mỗi khi không phải đi đâu; gọi không tên thì thôi ghì. */
+  brace(...who: string[]): this { this.keep = Object.fromEntries(who.map((w) => [this.role(w), pad({ down: true })])); return this }
   go(plan: Record<string, string | [number, number] | Spot>): this {
     for (let n = this.patience; n > 0; n--) try { return this.walk(plan) } catch { for (let i = 0; i < 25; i++) this.tick({}) }
     return this.walk(plan)
@@ -115,12 +120,12 @@ export class Script {
   private walk(plan: Record<string, string | [number, number] | Spot>): this {
     const tracks: Partial<Record<Role, Input[]>> = {}
     for (const [who, to] of Object.entries(plan)) {
-      const role = this.role(who), t = route(this.map, this.state, role, this.spot(to, role), tracks)
+      const role = this.role(who), t = route(this.map, this.state, role, this.spot(to, role), tracks, undefined, this.keep)
       if (!t) throw new Error(`${who} (${role}) không tới được ${JSON.stringify(to)}: ${this.where()}`)
       tracks[role] = t
     }
     const n = Math.max(...Object.values(tracks).map((t) => t.length))
-    for (let i = 0; i < n; i++) this.tick(Object.fromEntries(Object.entries(tracks).map(([r, t]) => [r, t[i] ?? MOVES[0]!])))
+    for (let i = 0; i < n; i++) this.tick(Object.fromEntries(Object.entries(tracks).map(([r, t]) => [r, t[i] ?? this.keep[r as Role] ?? MOVES[0]!])))
     return this
   }
   /** Giữ nguyên các nút (L R J D) tới khi điều kiện đúng. */
@@ -136,7 +141,7 @@ export class Script {
   timed(run: (s: Script) => void, max = 200): this {
     let why = ''
     for (let wait = 0; wait <= max; wait += 10) {
-      const s = new Script(this.map, this.team, cloneState(this.state))
+      const s = new Script(this.map, this.team, cloneState(this.state)); s.keep = this.keep
       try { for (let i = 0; i < wait; i++) s.tick({}); run(s); this.log.push(...s.log); Object.assign(this.state, s.state); return this } catch (e) { why = (e as Error).message }
     }
     throw new Error(`không canh được nhịp: ${why}`)

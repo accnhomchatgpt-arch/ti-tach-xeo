@@ -66,6 +66,8 @@ export class Synth {
         } else if (machine === 'bridge') (e.on ? [523, 659, 784, 1047] : [784, 587, 494]).forEach((f, i) => { this.tone(f, f * 1.01, 0.18, 'sine', 0.15, i * 0.05); this.tone(f * 2, f * 2, 0.1, 'triangle', 0.04, i * 0.05) })
         else if (machine === 'mover') { this.tone(80, 160, 0.35, 'triangle', 0.24); this.hiss(700, 420, 0.15, 0.14); this.tone(392, 523, 0.12, 'triangle', 0.09, 0.08) }
         break
+      case 'flag': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.16, 'triangle', 0.16, i * 0.09)); break
+      case 'fog': this.hiss(300, 900, 0.7, 0.2); this.tone(220, 330, 0.5, 'sawtooth', 0.06); break
       case 'escape': [660, 880, 660].forEach((f, i) => this.tone(f, f, 0.14, 'square', 0.08, i * 0.16)); break
       case 'death': // mỗi kiểu gặp nạn một tiếng: xèo lửa, bong bóng nước, sủi axít
         if (e.cause === 'fire') this.hiss(3200, 900, 0.5, 0.4)

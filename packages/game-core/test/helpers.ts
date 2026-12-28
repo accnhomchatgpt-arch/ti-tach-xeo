@@ -12,7 +12,7 @@ export function mapOf(rows: string[], spawn = { x: 2.5, y: rows.length - 1 }): L
 export function bake(map: LevelMap, on: string[]): LevelMap {
   const tiles = map.tiles.map((r) => [...r])
   for (const [id, b] of Object.entries(map.barriers)) {
-    if (b.kind === 'mover' || (b.kind === 'door') === on.includes(id)) continue
+    if ((b.kind !== 'door' && b.kind !== 'bridge') || (b.kind === 'door') === on.includes(id)) continue
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) tiles[y]![x] = '#'
   }
   return { ...map, tiles: tiles.map((r) => r.join('')) }

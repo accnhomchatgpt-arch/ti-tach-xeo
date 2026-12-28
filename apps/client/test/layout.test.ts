@@ -13,15 +13,15 @@ const inside = (a: Rect, w: number, h: number) => a.x >= 0 && a.y >= 0 && a.x + 
 describe('bố cục điện thoại', () => {
   for (const [name, [w, h, insets]] of Object.entries(DEVICES)) for (const [label, size] of [['nhỏ', 0.85], ['vừa', 1], ['lớn', 1.2]] as const)
     it(`${name} ${w}×${h}, nút ${label}`, () => {
-      for (const swap of [false, true]) for (const lift of [0, 1, 2]) {
-        const l = computeLayout({ w, h, insets, touch: true, aspect: 32 / 18, size, lift, swap, bars: { top: 0, bottom: 0 } }), c = l.controls!
+      for (const swap of [false, true]) for (const lift of [0, 1, 2]) for (const brace of [false, true]) {
+        const l = computeLayout({ w, h, insets, touch: true, aspect: 32 / 18, size, lift, swap, brace, bars: { top: 0, bottom: 0 } }), c = l.controls!
         const pads = [c.left, c.right, c.jump, c.down], hud = [c.bar, c.chips]
         // Khung chơi trọn trong vùng an toàn, đúng tỷ lệ, không bị thứ gì che
         expect(inside(l.stage, w, h)).toBe(true); expect(l.stage.w / l.stage.h).toBeCloseTo(32 / 18)
         expect(l.stage.x).toBeGreaterThanOrEqual(insets.left); expect(l.stage.x + l.stage.w).toBeLessThanOrEqual(w - insets.right); expect(l.stage.y).toBeGreaterThanOrEqual(insets.top)
         for (const p of hud) {
           expect(inside(p, w, h)).toBe(true); expect(hit(p, l.stage)).toBe(false)
-          for (const q of [c.left, c.right, c.jump, ...(c.place === 'sides' ? [c.down] : [])]) expect(hit(p, q)).toBe(false)
+          for (const q of [c.left, c.right, c.jump, ...(c.place === 'sides' || brace ? [c.down] : [])]) expect(hit(p, q)).toBe(false)
           expect(hit(p, c.dirZone) || hit(p, c.jumpZone)).toBe(false)
         }
         expect(hit(c.bar, c.chips)).toBe(false); expect(hit(c.down, c.chips)).toBe(false)

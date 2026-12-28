@@ -40,7 +40,7 @@ footer { position: absolute; inset: auto 0 0; display: grid; grid-template-colum
 .zone, .pad { position: absolute; touch-action: none; }
 .pad { display: grid; place-items: center; border-radius: 24px; background: var(--paper); box-shadow: 0 5px 0 #23315c40; pointer-events: none; }
 .pad.round { border-radius: 50%; background: var(--sun); }
-#btn-down { pointer-events: auto; z-index: 3; } [data-place=dock] #btn-jump { border-radius: 24px; }
+#btn-down { pointer-events: auto; z-index: 3; } #btn-down.brace svg { display: none; } #btn-down.brace::after { content: 'Ghì'; font-size: 20px; font-weight: 800; } #btn-down.brace.on::after { color: var(--sun); } [data-place=dock] #btn-jump { border-radius: 24px; }
 .pad svg { width: 56%; fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .pad.on { transform: translateY(4px) scale(.95); box-shadow: 0 1px 0 #23315c40; background: var(--ink); }
 .pad.on svg { stroke: var(--sun); }
