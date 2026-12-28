@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { canDescend, ROLES, ropeOn, TICK_RATE, type GameState, type Role } from '@trio/game-core'
+import { canDescend, ROLES, ropeOn, seatsIn, TICK_RATE, type GameState, type Role } from '@trio/game-core'
 import { levels, nextLevel, type LevelId } from '@trio/levels'
 import { ANIMS, FEET, FRAME_W, drawCharacter, frameCanvas, type Anim } from './characters.ts'
 import { HINTS } from './hints.ts'
@@ -109,7 +109,7 @@ const scene: GameScene = new GameScene(levels[levelId], {
     }
     const me = s.players.find((p) => p.role === controls.active)
     const down = !!me && canDescend(scene.map, me), brace = !!me && ropeOn(scene.map, s)
-    downBtn.hidden = !(s.phase === 'PLAYING' && (down || brace)); downBtn.classList.toggle('brace', brace && !down)
+    downBtn.hidden = !((s.phase === 'PLAYING' && down) || (brace && (s.phase === 'PLAYING' || s.phase === 'LEVEL_READY'))); downBtn.classList.toggle('brace', brace && !down)
   },
   onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? machineOf(e.id) : e.type === 'sensor' ? scene.map.sensors[e.id]?.kind : undefined),
   onCue: (cue, role) => sound.cue(cue, role && !mineToHear(role) ? 0.4 : 1),
@@ -197,7 +197,7 @@ function pickLevel(id: LevelId) {
   scene.open(levels[id]); relayout(); refreshMenu()
 }
 const hint = (open: boolean) => {
-  const team = scene.slots.filter((r) => scene.roles.includes(r)), name = (r?: Role) => (r ? NAME[r] : '')
+  const team = seatsIn(levels[levelId], scene.slots.filter((r) => scene.roles.includes(r))), name = (r?: Role) => (r ? NAME[r] : '')
   const who: Record<string, string> = { a: name(team[0]), b: name(team[1]), c: name(team[2]), z: name(ROLES.find((r) => !team.includes(r))) }
   $('hint-title').textContent = `${levels[levelId].name}: ${team.map((r) => NAME[r]).join(' + ')}`
   const steps = team.length < 2 ? ['Puzzle cần ít nhất hai nhân vật. Thêm nhân vật ở mục "Nhân vật".'] : HINTS[levelId][team.length === 2 ? 'two' : 'three']

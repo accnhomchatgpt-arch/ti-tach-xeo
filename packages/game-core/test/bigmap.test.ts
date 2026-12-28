@@ -1,4 +1,5 @@
 import { draw, flag, hold, pulse, all, sig, held, type Sketch } from '@trio/levels/draw.ts'
+import { SKETCHES } from '@trio/levels/world.ts'
 import { expect, it } from 'vitest'
 import { cloneState, compileLevel, createState, plankOf, plankY, ROLES, step, validateLevel, type Input, type Role } from '../src/index.ts'
 
@@ -58,4 +59,11 @@ it('khói dâng: chạm là cả đội về cờ, và khói lùi khi cờ sáng
   const { s, run } = room({ map: HALL, at: AT, fog: { when: { held: 'a' }, from: 12, to: 1, speed: 2 } })
   run({}, 60); expect(s.fog).toBe(null); s.players[0]!.x = 9.5; run({}, 60); expect(s.fog).toBeCloseTo(10, 1)
   s.players.forEach((q) => { q.x = 18 }); run({}, 1); expect(s.fog).toBeGreaterThan(14); run({}, 700); expect(s.resets).toBeGreaterThan(0); expect(s.failed === 'death' || s.flag === 0).toBe(true)
+})
+it('màn lớn: server xoay vai kiểu gì thì luật vẫn theo chỗ xuất phát', () => {
+  for (const id of ['gorge', 'well', 'scales', 'tunnels', 'theater', 'machine', 'smoke', 'thrones'] as const) {
+    const file = draw(SKETCHES[id])
+    expect(compileLevel(file, ['acid', 'fire', 'water'])).toEqual(compileLevel(file, ['fire', 'water', 'acid']))
+    expect(compileLevel(file, ['water', 'fire'])).toEqual(compileLevel(file, ['fire', 'water']))
+  }
 })

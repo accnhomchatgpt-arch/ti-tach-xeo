@@ -20,8 +20,15 @@ export interface LevelFile {
   coop3: CoopConfig
 }
 
+/**
+ * Vai $a, $b, $c trong màn này. Màn lớn chia vai theo chỗ xuất phát (dây nối, tầng hầm...), nên luôn là người xuất phát thứ nhất, thứ hai, thứ ba;
+ * các màn khác theo lượt mà server đã xoay.
+ */
+export const seatsIn = (file: LevelFile, team: readonly Role[]): Role[] => (file.sharedMap.areas ? ROLES.filter((r) => team.includes(r)) : [...team])
+
 /** Ghép bản đồ chung với bộ luật đúng số người. `team[0]` là vai $a, `team[1]` là $b, `team[2]` là $c. */
-export function compileLevel(file: LevelFile, team: readonly Role[]): LevelMap {
+export function compileLevel(file: LevelFile, order: readonly Role[]): LevelMap {
+  const team = seatsIn(file, order)
   const { zones: _, ...shared } = file.sharedMap
   const base: LevelMap = { ...shared, id: file.id, name: file.name, signals: [] }
   // Một mình chỉ để đi thử bản đồ, không có luật puzzle nào dành cho một người.
