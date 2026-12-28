@@ -121,7 +121,7 @@ export class GameScene extends Phaser.Scene {
   private aim(dt: number) {
     const { w, h } = this.frame, cam = this.cameras.main
     const W = this.map.tiles[0]!.length, H = this.map.tiles.length, over = this.overview
-    const zoom = over ? Math.min(w / W, h / H) : this.view === 'follow' ? Math.max(1, h / 11) : 1
+    const zoom = over ? Math.min(w / W, h / H) * 0.98 : this.view === 'follow' ? Math.max(1, h / 11) : 1
     cam.setZoom(this.density * zoom)
     const vw = (w * T) / zoom, vh = (h * T) / zoom, me = this.avatars.get(this.focus)!.sprite, area = over ? { x: 0, y: 0, w: W, h: H } : this.room(me.x / T, me.y / T)
     // Khu nhỏ hơn khung nhìn thì đứng giữa khu; lớn hơn (đang phóng to) thì đi theo nhân vật trong khu.
@@ -142,7 +142,7 @@ export class GameScene extends Phaser.Scene {
   }
   /** Đang xem cả bản đồ. Chỉ màn có nhiều tầng rộng mới có nút này. */
   overview = false
-  private wasOver = false
+  private wasOver: boolean | null = null
   get canOverview() { const f = this.frame; return this.map.tiles[0]!.length >= f.w * 3 && this.map.tiles.length >= f.h * 3 }
   private look = { x: 0, y: 0 }
   private area = 0
@@ -198,7 +198,7 @@ export class GameScene extends Phaser.Scene {
     parts.forEach((p, n) => this.paint(`terrain${n}`, p.w, p.h, tile.px, (c) => { c.translate(-p.x, -p.y); drawTerrain(c, this.map, p) }))
     if (!this.textures.exists('cast')) { this.makeSmallArt(); paintMachines((...a) => this.paint(...a)); this.makeCharacters() }
     const back = this.add.image(0, 0, 'back').setOrigin(0).setDisplaySize(VW * T, VH * T)
-    this.backdrop = big ? back : null; this.lens.clear(); this.area = 0
+    this.backdrop = big ? back : null; this.lens.clear(); this.area = 0; this.wasOver = null
     parts.forEach((p, n) => this.add.image(p.x * T, p.y * T, `terrain${n}`).setOrigin(0).setDisplaySize(p.w * T, p.h * T))
 
     for (const e of this.map.exits) {

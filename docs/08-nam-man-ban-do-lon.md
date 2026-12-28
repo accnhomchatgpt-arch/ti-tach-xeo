@@ -28,9 +28,12 @@ Cờ lưu, camera theo khu và nút Ghì giống các màn 22 đến 29.
 |---|---|
 | Thắng được với mọi cách ghép đội | `npm run levels -- shrine chains prism fortress bonds` |
 | Thắng y hệt qua mạng trễ 130 ms | `apps/client/test/worlds*.test.ts` |
+| Nút Bản đồ trên ba cỡ màn hình | `e2e/overview.mjs` |
 | Luật của từng cơ chế mới | `packages/game-core/test/grand.test.ts` |
 | Không ai một mình qua được chặng | `stages5` đến `stages7.test.ts` |
 | Không kẹt | `node packages/levels/try-stage.ts <màn> --team=fwa`: bấm loạn từ từng cờ rồi chơi tiếp |
+
+Chuỗi cuối màn 34 có 140 giây (2 người) và 200 giây (3 người); bot chơi không lỗi mất 80 và 117 giây.
 
 ## Giới hạn
 
