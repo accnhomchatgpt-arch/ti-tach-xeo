@@ -64,7 +64,7 @@ export function paper(cols: number, rows: number, areas: [number, number][], bui
   const fill = (c: string) => (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) grid[j]![i] = c }
   const d: Paper = {
     air: fill('.'), rock: fill('#'), pool: (kind, x, y, w) => fill(kind)(x, y, w, 1), ladder: (x, y, h) => fill('H')(x, y, 1, h),
-    spawn: (y, ...xs) => { map.spawns = xs.map((x) => ({ x, y })) }, exits: (y, ...xs) => { map.exits = ROLES.map((role, i) => ({ role, x: xs[i]!, y })) },
+    spawn: (y, ...xs) => { map.spawns = xs.map((x) => ({ x, y })) }, spawnAt: (...at) => { map.spawns = at.map(([x, y]) => ({ x, y })) }, exits: (y, ...xs) => { map.exits = ROLES.map((role, i) => ({ role, x: xs[i]!, y })) },
     gem: (role, ...at) => { for (const [x, y] of at) map.gems.push({ role, x, y }) }, flag: (x, y) => { map.flags!.push({ x, y }) },
     plate: (id, x, y, crates) => { map.sensors[id] = { kind: 'plate', x, y, ...(crates && { crates: true }) } }, lever: (id, x, y) => { map.sensors[id] = { kind: 'lever', x, y } },
     door: (id, x, y, h) => { map.barriers[id] = { kind: 'door', x, y: y - h, w: 1, h } }, bridge: (id, x, y, w, h = 1) => { map.barriers[id] = { kind: 'bridge', x, y, w, h } },
@@ -82,6 +82,7 @@ export interface Paper {
   pool(kind: 'F' | 'W' | 'A', x: number, y: number, w: number): void
   ladder(x: number, y: number, h: number): void
   spawn(y: number, ...xs: number[]): void
+  spawnAt(...at: [number, number][]): void
   /** Cửa ra của lửa, nước, axít. */
   exits(y: number, ...xs: number[]): void
   gem(role: Role | 'team', ...at: [number, number][]): void

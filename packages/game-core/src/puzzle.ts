@@ -93,7 +93,7 @@ export function aboard(map: LevelMap, s: GameState, id: string): number {
   const b = map.barriers[id]
   if (b?.kind !== 'mover') return 0
   const at = moverPos(b, s.movers[id]!.at)
-  return s.players.filter((p) => p.grounded && onDeck(p.x, HALF, p.y, at, b.w)).length + s.crates.filter((c) => !c.lost && onDeck(c.x, 0.5, c.y, at, b.w)).length
+  return s.players.filter((p) => p.grounded && onDeck(p.x, HALF, p.y, at, b.w)).length + s.crates.filter((c) => !c.lost && onDeck(c.x, b.scale ? 0 : 0.5, c.y, at, b.w)).length
 }
 
 /** Chừa mép tia một chút cho công bằng với người chơi. */
@@ -268,7 +268,9 @@ export function stepPuzzle(
       for (const c of s.crates) if (!c.lost && onDeck(c.x, 0.5, c.y, from, b.w)) {
         const on = s.players.filter((p) => p.grounded && Math.abs(p.y - (c.y - 1)) < EPS && Math.abs(p.x - c.x) < 0.5 + HALF)
         if (dx) moveCrate(w, c, dx)
-        if (dy && !s.players.some((p) => !on.includes(p) && overlapsBox(p, c.x - 0.5, c.y - 1 + dy, c.x + 0.5, c.y + dy))) { c.y += dy; for (const p of on) w.carry(p, 0, dy) }
+        // Hộp còn gác một phần lên đất thì đất giữ nó lại.
+        const held = dy > 0 && [c.x - 0.5 + EPS, c.x + 0.5 - EPS].some((x) => cell(w, Math.floor(x), Math.floor(c.y + dy - EPS)) === '#')
+        if (dy && !held && !s.players.some((p) => !on.includes(p) && overlapsBox(p, c.x - 0.5, c.y - 1 + dy, c.x + 0.5, c.y + dy))) { c.y += dy; for (const p of on) w.carry(p, 0, dy) }
       }
     }
     w.movers.push({ ...to, w: b.w, dy })

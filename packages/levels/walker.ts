@@ -134,6 +134,11 @@ export class Script {
     for (let i = 0; !until(this.state); i++) { if (i > seconds * 60) throw new Error(`chờ mãi không xong ${JSON.stringify(keys)}: ${this.where()} ${JSON.stringify(this.state.crates)}`); this.tick(inputs) }
     return this
   }
+  /** Nút bấm tính lại mỗi nhịp theo tình hình, như người chơi vừa nhìn vừa bấm. */
+  steer(keys: (s: GameState) => Record<string, string>, until: (s: GameState) => boolean, seconds = 20): this {
+    for (let i = 0; !until(this.state); i++) { if (i > seconds * 60) throw new Error(`lái mãi không xong: ${this.where()}`); this.press(keys(this.state), ((n) => () => n++ > 0)(0)) }
+    return this
+  }
   wait(until: (s: GameState) => boolean, seconds = 20): this { return this.press({}, until, seconds) }
   /** Người `top` nhảy lên đầu người `base`. */
   mount(top: string, base: string): this { const b = this.at(base); return this.go({ [top]: { x: b.x, y: b.y - 1.4, near: 0.4, done: (_, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.y - (b.y - 1.4)) < 0.02 && Math.abs(p.x - b.x) < 0.4 } }) }
