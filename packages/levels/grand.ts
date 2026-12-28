@@ -26,8 +26,8 @@ const SHRINE = (three: boolean) => [
 const PRISM = (three: boolean): ReturnType<typeof hold>[] => {
   const p1 = sig('pin1')
   return [
-    latch('pin1', held('ePin')), hold('m1', three ? any(held('w1'), p1) : lever('g1')), hold('m2', lever('g2')), hold('m3', lever('g3')), hold('prism', held('pr')), always('bridge.glass'),
-    hold('door1', any(held('eW'), p1)), hold('door2', any(held('eE'), p1)), hold('door3', any(held('eL'), p1)), latch('door4', any(lever('lv'), p1)), hold('door5', p1),
+    latch('pin1', held('ePin')), hold('door5', p1), hold('m1', three ? any(held('w1'), p1) : lever('g1')), hold('m2', lever('g2')), hold('m3', lever('g3')), hold('prism', held('pr')), always('bridge.glass'),
+    hold('door1', any(held('eW'), p1)), hold('door2', any(held('eE'), p1)), hold('door3', any(held('eL'), p1)), latch('door4', any(lever('lv'), p1)),
     blink('laser1', 3, 1.8), hold('laser2', any(held('wA'), held('cr', 'crate'))), ...(three ? [hold('laser3', held('wB'))] : [always('laser3')]),
     hold('gateA', held('wA')), hold('gateB', held('wB')), ...(three ? [hold('gateC', held('wC'))] : [always('gateC')]),
     latch('pin2', held('eTop')), hold('cap', not(sig('pin2'))), timer('lift.core', 3, all(sig('pin2'), aboard('lift.core', three ? 3 : 2))),
@@ -72,24 +72,24 @@ export const GRAND = {
       d.air(31, 29, 2, 4); d.door('door.fire', 32, 33, 4); d.air(63, 29, 3, 4); d.door('door.water', 63, 33, 4); d.ladder(42, 33, 19); d.door('door.acid', 42, 34, 1)
       d.air(47, 14, 5, 6); d.add('lift.hall', { kind: 'mover', x: 47, y: 33, w: 5, to: { x: 47, y: 14 }, speed: 5 }); d.flag(53.3, 33, SEALS)
       // Cánh Lửa: phòng ngoài bên trái, bên trong ở dưới, lầu ở trên cùng.
-      d.air(5, 20, 26, 13); d.plate('o.fire', 8, 33); d.rock(14, 31, 8, 2); d.rock(16, 28, 4, 1); d.ladder(27, 33, 19); d.door('gate.fire', 27, 34, 1)
+      d.air(5, 20, 26, 13); d.plate('o.fire', 8, 33); d.rock(14, 31, 8, 2); d.rock(24, 29, 3, 1); d.ladder(27, 33, 19); d.door('gate.fire', 27, 34, 1)
       d.air(1, 38, 30, 14); d.pool('F', 12, 52, 8); d.bridge('bridge.fire', 12, 52, 8); d.plate('s.fire', 8, 52); d.rock(21, 47, 3, 1)
       d.air(1, 14, 3, 24); d.add('lift.f', { kind: 'mover', x: 1, y: 52, w: 3, to: { x: 1, y: 14 }, speed: 6, loop: true })
-      d.air(1, 2, 30, 12); d.ramp('ramp1', 5, 14, 4, 2); d.rock(9, 12, 4, 2); d.crate(17, 14, { min: 15.5, max: 26 }); d.plate('t.fire', 25.5, 14, true); d.rock(20, 9, 4, 1)
+      d.air(1, 2, 30, 12); d.ramp('ramp1', 5, 14, 4, 2); d.rock(9, 12, 4, 2); d.crate(17, 14, { min: 15.5, max: 26 }); d.plate('t.fire', 25.5, 14, true); d.rock(20, 11, 4, 1)
       // Cánh Nước: phòng ngoài phải leo lên gờ, bên trong ở bên phải.
       d.air(66, 20, 29, 13); d.plate('o.water', 72, 33); d.rock(84, 27, 12, 6); d.ladder(83, 27, 6); d.rock(76, 30, 4, 1); d.air(95, 23, 3, 4); d.door('gate.water', 96, 27, 4)
       d.air(98, 20, 29, 13); d.rock(98, 27, 4, 6); d.ladder(102, 27, 6); d.pool('W', 106, 33, 8); d.bridge('bridge.water', 106, 33, 8); d.plate('s.water', 119, 33); d.rock(113, 28, 3, 1)
       d.air(124, 14, 3, 6); d.add('lift.w', { kind: 'mover', x: 124, y: 33, w: 3, to: { x: 124, y: 14 }, speed: 4, loop: true })
-      d.air(97, 2, 30, 12); d.rock(115, 12, 4, 2); d.ramp('ramp2', 119, 12, 4, -2); d.crate(111, 14, { min: 101.5, max: 113 }); d.plate('t.water', 102, 14, true); d.rock(104, 9, 4, 1)
+      d.air(97, 2, 30, 12); d.rock(115, 12, 4, 2); d.ramp('ramp2', 119, 12, 4, -2); d.crate(111, 14, { min: 101.5, max: 113 }); d.plate('t.water', 102, 14, true); d.rock(104, 11, 4, 1)
       // Vườn treo nối lầu Nước với cửa ra.
       d.air(95, 10, 2, 4); d.door('door.east', 96, 14, 4); d.air(65, 2, 30, 12); d.rock(70, 12, 5, 2); d.rock(80, 11, 5, 3); d.rock(85, 12, 3, 2); d.air(63, 10, 2, 4)
       // Hầm Axít: phòng ngoài dưới sảnh, bên trong, rồi hậu điện.
       d.air(33, 38, 30, 14); d.plate('o.acid', 36, 52); d.rock(48, 50, 3, 2); d.rock(51, 48, 4, 4); d.rock(55, 50, 3, 2); d.air(63, 47, 2, 5); d.door('gate.acid', 63, 52, 5)
       d.air(65, 38, 30, 14); d.pool('A', 71, 52, 8); d.bridge('bridge.acid', 71, 52, 8); d.plate('s.acid', 86, 52); d.rock(79, 47, 3, 1); d.air(95, 47, 2, 5); d.door('door.crypt', 95, 52, 5)
-      d.air(97, 38, 30, 14); d.ramp('ramp3', 101, 52, 4, 2); d.rock(105, 50, 3, 2); d.crate(112, 52, { min: 110, max: 123 }); d.plate('t.acid', 122.5, 52, true); d.rock(115, 47, 4, 1)
+      d.air(97, 38, 30, 14); d.ramp('ramp3', 101, 52, 4, 2); d.rock(105, 50, 3, 2); d.crate(112, 52, { min: 110, max: 123 }); d.plate('t.acid', 122.5, 52, true); d.rock(115, 49, 4, 1)
       // Cửa ra trên đầu sảnh.
       d.air(33, 2, 30, 12); d.air(31, 10, 2, 4); d.door('door.west', 32, 14, 4); d.exits(14, 56, 58.5, 61)
-      d.gem('fire', [18, 26.6], [13.5, 10.4]); d.gem('water', [109.5, 31.8], [106, 7.6]); d.gem('acid', [75, 50.8], [117, 45.6]); d.gem('team', [82, 9.4])
+      d.gem('fire', [25.5, 27.6], [13.5, 10.4]); d.gem('water', [109.5, 31.8], [106, 9.6]); d.gem('acid', [75, 50.8], [117, 47.6]); d.gem('team', [82, 9.4])
     }),
     coop2: { signals: SHRINE(false) }, coop3: { signals: SHRINE(true) },
     hint2: ['Ba nút ở sảnh mở ba cánh. Một người giữ nút, bạn kia vào trong. Cánh nào trước cũng được.', '{a} vào cánh của {a}, {b} vào cánh của {b}. Cánh của {z}: nút ở sảnh nối luôn cầu qua hồ.', 'Đủ ba ấn thì thang máy cuối cánh Lửa và Nước chạy, cửa hậu điện mở. Quay lại đó.', 'Đẩy thùng lên ngai của {z}, rồi {a} và {b} cùng ngồi ngai của mình.', 'Hai cửa nóc mở, sàn giữa sảnh chạy lên: gặp nhau ở cửa ra trên nóc.'],
@@ -100,7 +100,7 @@ export const GRAND = {
     shared: sheet(4, 3, [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [2, 2], [1, 2], [0, 2], [0, 1], [1, 1], [2, 1]], (d) => {
       // Bờ trái và ghế xích đu.
       d.air(1, 1, 31, 11); d.spawn(12, 3, 5, 7); d.plate('hookL', 21, 10); d.plate('winch', 11, 12); d.ramp('ramp1', 14, 12, 4, 2); d.rock(18, 10, 6, 2); d.ramp('ramp2', 24, 10, 4, -2)
-      d.air(32, 1, 31, 11); abyss(d, 'abyss', 32, 12, 31, 20); d.swing('seat', { x: 46, y: 0.5, len: 16.6, span: 0.8, seconds: 3.6, lo: 0.38, hi: 0.9 }, 4)
+      d.air(32, 1, 31, 11); abyss(d, 'abyss', 32, 12, 31, 20); d.swing('seat', { x: 46, y: 0.5, len: 16.6, span: 0.8, seconds: 3.6, lo: 0.52, hi: 0.9 }, 4)
       // Bờ phải.
       d.air(63, 1, 32, 13); d.plate('hookR', 78, 14); d.plate('pin', 86, 14); d.ramp('ramp3', 68, 14, 4, 2); d.rock(72, 12, 3, 2); d.flag(92, 14)
       // Buồng cân.
@@ -109,16 +109,16 @@ export const GRAND = {
       // Đội hai người không cần thùng: một then thấp chặn nó lại, để nó không nằm kẹt trong đĩa.
       d.crate(97.5, 14, { min: 96.5, max: 103 }); d.door('stop', 98, 14, 1); d.door('door1', 116, 14, 13); d.flag(119, 14); d.ladder(125, 14, 11)
       // Sườn dốc xuống đáy.
-      d.air(97, 20, 30, 5); d.rock(112, 25, 15, 1); d.air(97, 25, 15, 4); d.ramp('ramp4', 104, 29, 8, 4); d.ladder(98, 29, 21); d.air(113, 27, 14, 6); d.air(109, 29, 4, 4); d.ladder(109, 29, 4)
+      d.air(97, 20, 30, 5); d.rock(112, 25, 15, 1); d.air(97, 25, 15, 4); d.ramp('ramp4', 104, 29, 8, 4); d.ladder(98, 29, 21); d.air(113, 27, 14, 6); d.air(102, 30, 12, 3); d.ladder(102, 29, 4)
       // Đáy hang: cầu bập bênh, rồi ghế xích nhỏ.
-      d.air(33, 38, 94, 12); d.plate('bal1', 103, 50); d.plate('bal2', 110, 50); d.air(70, 50, 20, 4); d.add('see', { kind: 'seesaw', x: 70, y: 50, w: 20, drop: 3 }); d.lever('lock', 64, 50)
+      d.air(33, 38, 94, 12); d.plate('bal1', 103, 50); d.plate('bal2', 110, 50); d.air(70, 50, 20, 4); d.add('see', { kind: 'seesaw', x: 70, y: 50, w: 20, drop: 3 }); d.lever('lock', 64, 50); d.rock(66, 48, 4, 2)
       d.air(38, 50, 18, 4); d.swing('swing2', { x: 47, y: 39, len: 13, span: 0.5686, seconds: 3 }, 4); d.air(31, 44, 2, 6); d.flag(28, 50)
       // Giếng ròng rọc và gác trái.
       d.air(1, 38, 30, 12); d.plate('b1', 21, 50, true); d.plate('b2', 26, 50); d.air(3, 32, 3, 6); d.add('lift1', { kind: 'mover', x: 3, y: 50, w: 3, to: { x: 3, y: 32 }, speed: 5, loop: true })
-      d.air(1, 21, 31, 11); d.air(20, 32, 2, 6); d.crate(15, 32, { min: 14, max: 21 }); d.rock(10, 28, 3, 1); d.lever('rope', 28, 32)
+      d.air(1, 21, 31, 11); d.air(20, 32, 2, 6); d.crate(15, 32, { min: 14, max: 21 }); d.rock(8, 30, 1, 2); d.rock(11, 28, 3, 1); d.lever('rope', 28, 32)
       // Cầu dây ra đảo.
       d.air(32, 21, 63, 17); d.bridge('bridge.rope', 32, 32, 31); d.rock(63, 32, 2, 2); d.rock(68, 31, 2, 2); d.rock(73, 32, 14, 3); d.exits(32, 78, 81, 84)
-      d.gem('fire', [46, 15], [73.5, 9.6]); d.gem('water', [80, 48.4], [11.5, 26.4]); d.gem('acid', [47, 49.8], [69, 28.6]); d.gem('team', [123, 31.6])
+      d.gem('fire', [46, 15], [73.5, 9.6]); d.gem('water', [80, 48.4], [12.5, 26.4]); d.gem('acid', [47, 49.8], [69, 28.6]); d.gem('team', [123, 31.6])
     }),
     coop2: { signals: [hold('seat.hook', any(held('hookL'), held('hookR'))), latch('door1', all({ balanced: 'can' }, aboard('pan1'), aboard('pan2')), 1), hold('see', any(lever('lock'), held('bal1'))), hold('lift1', held('b1')), hold('bridge.rope', lever('rope'))] },
     coop3: { signals: [always('stop'), hold('seat.hook', any(all(held('hookL'), held('winch')), all(held('hookR'), any(held('winch'), held('pin'))))), latch('door1', all({ balanced: 'can' }, aboard('pan1', 2), aboard('pan2', 2)), 1), hold('see', any(lever('lock'), all(held('bal1'), held('bal2')))), hold('lift1', any(held('b1', 'crate'), all(held('b1'), held('b2')))), hold('bridge.rope', lever('rope'))] },
@@ -135,7 +135,7 @@ export const GRAND = {
       // Đường hầm ánh sáng phía trên: gương 2 và gương 3.
       d.air(38, 14, 44, 3); d.add('m2', { kind: 'mirror', x: 48, y: 15, at: '\\' }); d.eye('eE', 38, 15); d.add('m3', { kind: 'mirror', x: 80, y: 15, at: '/' }); d.eye('eL', 80, 14); d.air(80, 17, 1, 3)
       // Buồng tây.
-      d.air(1, 20, 30, 13); d.rock(8, 31, 3, 2); d.rock(4, 29, 4, 4); d.flip('g2', 5.5, 29); d.ladder(20, 33, 17); d.door('door4', 20, 34, 1); d.rock(22, 27, 4, 1); d.rock(17, 30, 3, 1)
+      d.air(1, 20, 30, 13); d.rock(8, 31, 3, 2); d.rock(4, 29, 4, 4); d.flip('g2', 5.5, 29); d.ladder(20, 33, 17); d.door('door4', 20, 34, 1); d.rock(26, 31, 2, 2); d.rock(21, 29, 3, 1)
       // Buồng đông: sàn kính cho tia xuống hầm.
       d.air(65, 20, 30, 13); d.rock(65, 29, 4, 4); d.rock(69, 31, 2, 2); d.rock(74, 29, 5, 1); d.rock(71, 31, 2, 1); d.rock(81, 31, 3, 1); d.flip('g3', 76.5, 29); d.air(80, 33, 1, 5); d.bridge('bridge.glass', 80, 33, 1); d.ladder(90, 33, 17); d.door('door3', 90, 34, 1); d.rock(86, 29, 4, 1)
       // Hầm lăng kính.
@@ -148,7 +148,7 @@ export const GRAND = {
       d.plate('wA', 10, 12); d.rock(20, 10, 4, 2); d.plate('wC', 4, 12); d.beam('laser3', 7, 1, 1, 11, 'down'); d.beam('laser2', 66, 1, 1, 11, 'down'); d.crate(75, 12, { min: 70, max: 78 }); d.plate('cr', 70.5, 12, true); d.plate('wB', 86, 12); d.ramp('ramp1', 54, 12, 4, 2); d.rock(58, 10, 3, 2)
       // Tâm mê cung.
       d.air(33, 56, 30, 12); d.exits(68, 37, 41, 45)
-      d.gem('fire', [24, 25.6], [41.5, 48.8]); d.gem('water', [92.5, 30], [71.5, 48.8]); d.gem('acid', [59.5, 7.6], [27.5, 48.8]); d.gem('team', [7.5, 44.6])
+      d.gem('fire', [22.5, 27.6], [41.5, 48.8]); d.gem('water', [92.5, 30], [71.5, 48.8]); d.gem('acid', [59.5, 7.6], [27.5, 48.8]); d.gem('team', [7.5, 44.6])
     }),
     coop2: { signals: PRISM(false) }, coop3: { signals: PRISM(true) },
     hint2: ['Ánh sáng chiếu vào mắt nào thì cửa cùng màu mở. Bước tới cần là gương đổi hướng.', 'Lúc đầu cửa tây mở: {a} sang buồng tây. {b} gạt gương ở sảnh, cửa đông mở, {b} sang buồng đông.', '{a} gạt gương 2 để tia đi về phía đông: lối xuống hầm mở. {b} xuống gạt cần cho {a} xuống theo.', 'Một người gạt gương 3 cho tia chiếu xuống hầm, người kia giữ nút lăng kính.', 'Hành lang trên: giữ nút tắt tia cho bạn qua, đẩy thùng đè nút, rồi cùng giữ hai bánh xe.', 'Quay về sảnh, cả đội đứng lên thang.'],
@@ -165,11 +165,11 @@ export const GRAND = {
       lift('lift.T0', 26, 52, 43); lift('lift.T1', 14, 43, 33); lift('lift.T2', 26, 33, 14)
       lift('lift.P0', 67, 52, 43); lift('lift.P1', 79, 43, 33); lift('lift.P2', 67, 33, 14)
       lift('lift.G0', 58, 52, 43); lift('lift.G1', 36, 43, 33); lift('lift.G2', 58, 33, 14)
-      d.plate('T0', 12, 52); d.plate('T1', 22, 43); d.plate('T2', 9, 33); d.plate('T3', 9, 14)
+      d.plate('T1', 22, 43); d.plate('T2', 9, 33); d.plate('T3', 9, 14)
       d.plate('P0', 83, 52); d.plate('P1', 73, 43); d.plate('P2', 86, 33); d.plate('P3', 86, 14)
       d.plate('G0', 50, 52); d.plate('G1', 45, 43); d.plate('G2', 42, 33); d.plate('G3', 36, 14)
       d.beam('laser1', 34, 37, 1, 6, 'down'); d.beam('laser2', 62, 37, 1, 6, 'down'); d.beam('laser3', 22, 20, 1, 13, 'down'); d.beam('laser4', 73, 20, 1, 13, 'down')
-      d.rock(3, 30, 3, 1); d.rock(89, 30, 3, 1); d.rock(48, 30, 4, 1); d.rock(15, 11, 4, 1); d.rock(76, 11, 4, 1)
+      d.rock(3, 30, 3, 1); d.rock(6, 31, 1, 2); d.rock(89, 30, 3, 1); d.rock(88, 31, 1, 2); d.rock(48, 30, 3, 1); d.rock(53, 31, 1, 2); d.rock(15, 11, 3, 1); d.rock(20, 12, 1, 2); d.rock(76, 11, 4, 1)
       d.door('door5', 57, 43, 6)
       // Nóc: hai cửa thông tháp, nền biến mất ở tháp giữa, buồng lái ở tháp phải.
       d.door('door1', 31, 14, 4); d.door('door2', 64, 14, 4); d.air(42, 14, 12, 6); for (const x of [43, 47, 51]) d.crumble(`crumble${x}`, x, 14, 2)
@@ -178,7 +178,7 @@ export const GRAND = {
       d.air(1, 37, 6, 6); d.door('door3', 6, 43, 6)
       d.air(1, 56, 94, 12); d.pool('F', 8, 68, 3); d.pool('W', 14, 68, 3); d.pool('A', 20, 68, 3); d.lever('lv', 28, 68); d.door('door4', 34, 68, 12)
       d.air(40, 68, 14, 4); for (const x of [42, 46, 50]) d.crumble(`crumble${x}`, x, 68, 2); d.ramp('ramp1', 60, 68, 6, 3); d.rock(66, 65, 4, 3); d.ramp('ramp2', 70, 65, 6, -3); d.exits(68, 82, 86, 90)
-      d.gem('fire', [4.5, 27.6], [17, 8.6]); d.gem('water', [90.5, 27.6], [78, 8.6]); d.gem('acid', [50, 27.6], [48, 66.4]); d.gem('team', [68, 62.4])
+      d.gem('fire', [4.5, 27.6], [16.5, 9.6]); d.gem('water', [90.5, 27.6], [78, 8.6]); d.gem('acid', [49.5, 28.6], [48, 66.4]); d.gem('team', [68, 62.4])
     }),
     coop2: { signals: FORT(false) }, coop3: { signals: FORT(true) },
     hint2: ['Nút ở tháp này chạy thang ở tháp kia. {b} giữ nút tháp phải cho {a} lên, rồi {a} giữ nút tháp trái cho {b}.', 'Cứ thế đổi vai qua từng tầng. Thả nút là thang tụt xuống.', 'Tới nóc, cả hai cùng đứng lên nút vàng: mọi thang tự chạy, hai cửa nóc mở.', 'Một người lên buồng lái giữ nút, bạn kia xuống tầng 1 tháp trái, vào lõi gạt cần.', 'Cả đội xuống lõi, chạy qua nền biến mất, đừng đứng lại.'],
@@ -197,7 +197,7 @@ export const GRAND = {
       // Bàn thờ: đứng đủ chỗ thì dây buộc cả đội lại.
       d.air(63, 1, 32, 16); d.rock(63, 11, 3, 1); d.plate('c1', 72, 17); d.plate('c2', 75, 17); d.plate('c3', 78, 17); d.flag(86, 17, sig('bind')); d.door('door1', 92, 17, 16)
       // Khu 2: cột đá trên vực, tia chen giữa, rồi hai (ba) nút giãn hết dây.
-      d.air(95, 1, 32, 16); abyss(d, 'abyss', 100, 17, 14, 21); d.rock(102, 16, 2, 5); d.rock(106, 15, 2, 6); d.rock(110, 16, 2, 5); d.beam('laser1', 108, 1, 1, 16, 'down')
+      d.air(95, 1, 32, 16); for (const x of [100, 104, 108, 112]) abyss(d, `abyss${x}`, x, 17, 2, 21); d.rock(102, 16, 2, 5); d.rock(106, 15, 2, 6); d.rock(110, 16, 2, 5); d.beam('laser1', 108, 1, 1, 16, 'down')
       d.plate('d1', 115, 17); d.plate('d2', 118.3, 17); d.plate('d3', 121.6, 17); d.door('door2', 123, 17, 16); d.air(124, 17, 3, 5)
       // Khu 3: ghì cho bạn xuống gạt cần.
       d.air(97, 22, 30, 11); d.flag(123.5, 33, sig('door2')); d.air(107, 33, 10, 7); d.beam('pit', 107, 39, 10, 1, 'right'); d.rock(116, 36, 1, 1); d.lever('lv', 116.5, 36); d.bridge('bridge1', 107, 33, 9); d.beam('laser2', 107, 35, 10, 1, 'right'); d.plate('off', 120.6, 33)

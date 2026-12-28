@@ -44,7 +44,7 @@ export const GRAND_SOLUTIONS: Record<string, Solve> = {
     s.wait((q) => q.signals.door1!.on); for (const [i, w] of who(s).entries()) s.go({ [w]: [120 - i, 14] }); s.flag(1)
     for (const w of who(s)) s.go({ [w]: [103 - Number(w), 29] }).go({ [w]: [101 - Number(w) * 0.6, 50] })
     const L = three ? '3' : '2'
-    s.go({ 1: 'bal1', ...(three && { 2: 'bal2' }) }).go({ [L]: [68, 50] }).go({ [L]: 'lock' })
+    s.go({ 1: 'bal1', ...(three && { 2: 'bal2' }) }).go({ [L]: [68, 48] }).go({ [L]: 'lock' })
     for (const w of who(s)) s.go({ [w]: [57 + Number(w), 50] })
     for (const w of who(s)) { s.go({ [w]: [57, 50] }); ferry(s, w, 'swing2', 0, [36, 50], 2); s.go({ [w]: [27 + Number(w) * 0.7, 50] }) }; s.flag(2)
     s.go({ 1: 'b1', ...(three && { 2: 'b2' }) }).go({ [L]: [7, 50] }); ferry(s, L, 'lift1', 1, [7, 32]); s.go({ [L]: [13.4, 32] }); shove(s, L, 'R', (q) => q.crates[1]!.y > 33)
@@ -54,7 +54,7 @@ export const GRAND_SOLUTIONS: Record<string, Solve> = {
   },
   prism: (s, three) => {
     const L = three ? '3' : '2', W = three ? '2' : '1'
-    s.go({ [W]: [28, 33] }); if (three) s.go({ 1: 'w1' }); else s.go({ 2: 'g1' })
+    s.go({ [W]: [29.2, 33] }); if (three) s.go({ 1: 'w1' }); else s.go({ 2: 'g1' })
     s.go({ [L]: [70, 31] }).go({ [W]: 'g2' }).go({ [L]: [88.5, 33] }).go({ [L]: [88, 50] }).go({ [L]: [60, 50] }).go({ [L]: 'lv' })
     s.go({ [W]: [21.5, 33] }).go({ [W]: [22, 50] }).go({ [W]: [60, 50] }).go({ [W]: 'pr' }).go({ [L]: [60, 50] }).go({ [L]: [88, 50] }).go({ [L]: [88.5, 33] }).go({ [L]: 'g3' })
     s.wait((q) => q.signals.pin1!.on)
@@ -69,7 +69,7 @@ export const GRAND_SOLUTIONS: Record<string, Solve> = {
   fortress: (s, three) => {
     const L = '1', R = '2', M = '3'
     // Đứng cạnh nút, bạn lên thang rồi mới bước vào nút: thang không chạy đi khi còn trống.
-    const near: Record<string, [number, number]> = { T0: [14, 52], T1: [20, 43], T2: [11, 33], T3: [11, 14], P0: [81, 52], P1: [75, 43], P2: [84, 33], P3: [84, 14], G0: [52, 52], G1: [43, 43], G2: [44, 33], G3: [38, 14] }
+    const near: Record<string, [number, number]> = { T1: [20, 43], T2: [11, 33], T3: [11, 14], P0: [81, 52], P1: [75, 43], P2: [84, 33], P3: [84, 14], G0: [52, 52], G1: [43, 43], G2: [44, 33], G3: [38, 14] }
     const c = (o: Record<string, string>) => (three ? o : {})
     s.go({ 1: [30, 52], 2: near.P0!, ...(three && { 3: near.G0! }) })
     for (const i of [0, 1, 2]) {

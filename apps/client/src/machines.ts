@@ -3,7 +3,7 @@ import { aboard, beamBox, CRUMBLE_GONE, evaluate, lightPath, moverPos, plankOf, 
 import { COLOR, T } from './scene.ts'
 
 /** Màu cho cửa và cầu không gắn với nguyên tố nào, tránh màu của ba nhân vật. */
-const PLAIN = [0x9a5be8, 0xff7ac0, 0x14b3a4, 0xb5793a, 0x5b62d6, 0xe0559b], LASER = 0xd63bff, LIGHT = 0xffd84a, STONE = 0xd8c3a0, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
+const PLAIN = [0x9a5be8, 0xff7ac0, 0x14b3a4, 0xb5793a, 0x5b62d6, 0xe0559b], MORE = [0x2c3e70, 0xf7f3ea, 0x8e2457, 0x9a962a, 0xffb39c, 0x2f6b4f], LASER = 0xd63bff, LIGHT = 0xffd84a, STONE = 0xd8c3a0, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
 type Paint = (key: string, w: number, h: number, px: number, fn: (c: CanvasRenderingContext2D) => void) => void
 
 /** Hình các cơ chế, vẽ trắng xám để nhuộm màu theo đường dây. */
@@ -56,8 +56,10 @@ export class Machines {
   constructor(private scene: Phaser.Scene) { this.back = scene.add.graphics(); this.boards = scene.add.graphics(); this.wires = scene.add.graphics().setDepth(3); this.smoke = scene.add.graphics().setDepth(7) }
 
   private plain: string[] = []
+  /** Bản đồ nhiều tầng có nhiều cửa hơn nên thêm màu, để không cửa nào trùng nhau. */
+  private palette = PLAIN
   private notes: { text: Phaser.GameObjects.Text; at(s: GameState): { x: number; y: number; text: string } }[] = []
-  barrierColor = (id: string) => (id.startsWith('lift') ? YELLOW : COLOR[id.split('.')[1] as Role] ?? PLAIN[Math.max(0, this.plain.indexOf(id)) % PLAIN.length]!)
+  barrierColor = (id: string) => (id.startsWith('lift') ? YELLOW : COLOR[id.split('.')[1] as Role] ?? this.palette[Math.max(0, this.plain.indexOf(id)) % this.palette.length]!)
   colorOf = (sensor: string) => { const l = this.targets.get(sensor), t = l?.find((id) => /^door|^gate/.test(id)) ?? l?.[0]; return t ? this.barrierColor(t) : UNUSED }
 
   setup(map: LevelMap) {
@@ -71,6 +73,10 @@ export class Machines {
 
     const need: Record<string, string> = {}
     const wire = (from: { id: string; by?: string }[], to: string) => { for (const s of from) { if (s.by) need[s.id] = s.by; const l = this.targets.get(s.id) ?? []; if (!l.includes(to)) l.push(to); this.targets.set(s.id, l) } }
+    const vast = map.tiles.length > 50 && map.tiles[0]!.length > 90
+    this.palette = vast ? [...PLAIN, ...MORE] : PLAIN
+    // Bản đồ nhiều tầng: thứ mà nút điều khiển trực tiếp được xếp trước, để nút mang đúng màu của nó.
+    if (vast) for (const s of map.signals) if (map.barriers[s.id]) wire(sensorsOf(s.when, { ...map, signals: [] }), s.id)
     for (const s of map.signals) { const id = s.id.replace(/\.(auto|hook)$/, ''); if (map.barriers[id]) wire(sensorsOf(s.when, map), id) }
     if (map.escape) wire(sensorsOf(map.escape.when, map), 'escape')
 

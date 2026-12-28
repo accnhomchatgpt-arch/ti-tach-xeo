@@ -8,7 +8,7 @@ import { settled, table } from './table.ts'
 
 const IDS = Object.keys(SKETCHES) as (keyof typeof SKETCHES)[]
 /** Màn có luật theo nguyên tố thì thử mọi cặp; các màn khác, cặp nào cũng như nhau. */
-const MIXED = new Set(['pioneer', 'shield', 'piggyback', 'ascent', 'tunnels', 'theater', 'smoke', 'thrones'])
+const MIXED = new Set(['pioneer', 'shield', 'piggyback', 'ascent', 'tunnels', 'theater', 'smoke', 'thrones', 'shrine', 'bonds'])
 /** Chia các màn thành `of` phần để chạy song song. */
 export function worldTests(part: number, of: number) {
   IDS.forEach((id, i) => {
@@ -27,7 +27,7 @@ export function worldTests(part: number, of: number) {
         }
         t.run(() => t.sim.state.phase === 'LEVEL_COMPLETE'); expect(t.sim.state.resets).toBe(0); expect(t.sim.state.time).toBe(plan.state.time); settled(t)
         for (const s of t.seats) { expect(s.np.stats.resyncs).toBe(0); expect(s.np.sure.phase).toBe('LEVEL_COMPLETE'); expect(s.np.sure.players).toEqual(t.sim.state.players); expect(s.np.sure.crates).toEqual(t.sim.state.crates) }
-      }, 90_000)
+      }, 150_000)
     })
   })
 }

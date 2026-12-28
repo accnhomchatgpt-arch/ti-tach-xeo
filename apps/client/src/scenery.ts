@@ -4,7 +4,23 @@ type Ctx = CanvasRenderingContext2D
 /** Ngẫu nhiên cố định theo tọa độ, để cảnh luôn giống nhau mỗi lần tải. */
 const rnd = (x: number, y: number, k = 0) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n) }
 
-export function drawBackdrop(c: Ctx, W: number, H: number) {
+/** Sắc riêng của từng màn: phủ lên trời và lên đất bằng đúng nét vẽ chung. */
+interface Theme { sky: [string, string]; ground: string }
+const THEMES: Record<string, Theme> = {
+  shrine: { sky: ['#ffb05a66', '#ffe9a855'], ground: '#c2543a3d' },
+  chains: { sky: ['#1d2b5ccc', '#3f7f95a8'], ground: '#33508a78' },
+  prism: { sky: ['#4a2c7ab8', '#ffcf6b80'], ground: '#ffc83a45' },
+  fortress: { sky: ['#5b7ea6a0', '#d8e4ee90'], ground: '#5f7390a0' },
+  bonds: { sky: ['#e2688fa0', '#ffc48aa0'], ground: '#a04a8a58' },
+}
+
+export function drawBackdrop(c: Ctx, W: number, H: number, id = '') {
+  drawSky(c, W, H)
+  const t = THEMES[id]
+  if (!t) return
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, t.sky[0]); g.addColorStop(1, t.sky[1]); c.fillStyle = g; c.fillRect(0, 0, W, H)
+}
+function drawSky(c: Ctx, W: number, H: number) {
   const sky = c.createLinearGradient(0, 0, 0, H)
   sky.addColorStop(0, '#5cc8f2'); sky.addColorStop(0.55, '#b9ecf5'); sky.addColorStop(1, '#fdf3cf')
   c.fillStyle = sky; c.fillRect(0, 0, W, H)
@@ -91,6 +107,8 @@ export function drawTerrain(c: Ctx, map: LevelMap, part?: { x: number; y: number
       c.fillStyle = '#69cc4c'; for (let d = 0.15; d < len; d += 0.2) { c.beginPath(); c.ellipse(vx + 0.1 * (Math.round(d * 5) % 2 ? 1 : -1), y + 1 + d, 0.1, 0.055, 0.5, 0, 7); c.fill() }
     }
   })
+  const theme = THEMES[map.id]
+  if (theme) { c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = theme.ground; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.restore() }
   // Vực: tối dần xuống đáy, để biết là rơi xuống thì không lên được.
   for (let x = x0; x < x1; x++) if (at(x, H - 1) === '.') {
     const g = c.createLinearGradient(0, H - 3, 0, H); g.addColorStop(0, '#23315c00'); g.addColorStop(0.55, '#23315c99'); g.addColorStop(1, '#141c3af0')

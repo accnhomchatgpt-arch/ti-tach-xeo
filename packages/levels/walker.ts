@@ -23,13 +23,14 @@ class Heap<T> { private a: [number, T][] = []; get size() { return this.a.length
   pop(): T { const a = this.a, top = a[0]![1], last = a.pop()!; if (a.length) { a[0] = last; let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < a.length && a[c]![0] < a[m]![0]) m = c; if (m === i) break; [a[m], a[i]] = [a[i]!, a[m]!]; i = m } } return top }
 }
 const clocked = new WeakMap<LevelMap, boolean>()
-const worldKey = (map: LevelMap, s: GameState, fine = 12) => {
+/** `near`: chỉ tính những nền tự chạy ở quanh người này; nền ở xa đang tới đâu thì chưa ảnh hưởng gì. */
+const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) => {
   if (!clocked.has(map)) clocked.set(map, JSON.stringify(map.signals).includes('"clock"'))
   let k = ''
   for (const v of Object.values(s.levers)) k += v ? 1 : 0
   for (const v of Object.values(s.barriers)) k += v >= 0.5 ? 1 : 0
   for (const v of Object.values(s.signals)) k += v.on ? 1 : 0
-  for (const [id, v] of Object.entries(s.movers)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
+  for (const [id, v] of Object.entries(s.movers)) if (!near || ((b) => b.kind !== 'mover' || !(b.loop || b.swing) || (Math.min(b.x, b.to.x) - 24 < near.x && Math.max(b.x, b.to.x) + 40 > near.x && Math.min(b.y, b.to.y) - 9 < near.y && Math.max(b.y, b.to.y) + 9 > near.y))(map.barriers[id]!)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
   for (const c of s.crates) k += `;${Math.round(c.x * 2)},${Math.round(c.y)}`
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
 }
@@ -96,7 +97,7 @@ export function lonely(real: LevelMap, from: GameState, role: Role, goal: (p: Pl
     for (const m of MOVES) {
       const s = cloneState(at); let ok = true
       for (let k = 0; k < HOLD && ok; k++) { step(map, s, { [role]: m }); if (goal(s.players[i]!, s)) return { hit: true, whole: true, spots: seen.size }; ok = s.phase === 'PLAYING' || s.phase === 'LEVEL_READY' }
-      const key = bodyKey(s.players[i]!, 2) + worldKey(map, s, 2) + s.players.map((p, j) => (j === i ? '' : `/${Math.round(p.x)},${Math.round(p.y)}`)).join('')
+      const key = bodyKey(s.players[i]!, 2) + worldKey(map, s, 2, s.players[i]!) + s.players.map((p, j) => (j === i ? '' : `/${Math.round(p.x)},${Math.round(p.y)}`)).join('')
       if (ok && !seen.has(key)) { seen.add(key); stack.push(s) }
     }
   }

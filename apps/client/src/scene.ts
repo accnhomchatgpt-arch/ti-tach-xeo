@@ -191,7 +191,7 @@ export class GameScene extends Phaser.Scene {
     this.gems = []; this.exits = []; this.pools = []; this.bubbles = []; this.avatars.clear(); this.arrows.clear()
     for (const k of this.textures.getTextureKeys()) if (k === 'back' || k.startsWith('terrain')) this.textures.remove(k)
     const { w: VW, h: VH } = this.frame, big = !!this.map.areas
-    this.paint('back', VW, VH, 40, (c) => drawBackdrop(c, VW, VH))
+    this.paint('back', VW, VH, 40, (c) => drawBackdrop(c, VW, VH, this.map.id))
     // Màn lớn chia đất thành nhiều tấm, không tấm nào quá cỡ ảnh mà điện thoại vẽ được.
     const tile = big ? { w: 34, h: 22, px: 48 } : { w: W, h: H, px: 64 }, parts: Box[] = []
     for (let y = 0; y < H; y += tile.h) for (let x = 0; x < W; x += tile.w) parts.push({ x, y, w: Math.min(tile.w, W - x), h: Math.min(tile.h, H - y) })

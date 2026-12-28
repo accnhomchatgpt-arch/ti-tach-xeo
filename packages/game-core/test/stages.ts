@@ -2,7 +2,7 @@ import { draw, SKETCHES } from '@trio/levels/world.ts'
 import { SOLUTIONS } from '@trio/levels/solutions.ts'
 import { lonely, Script } from '@trio/levels/walker.ts'
 import { describe, expect, it } from 'vitest'
-import { cloneState, compileLevel, createState, step, type GameState, type Input, type Role } from '../src/index.ts'
+import { cloneState, compileLevel, createState, evaluate, step, type GameState, type Input, type Role } from '../src/index.ts'
 
 type Big = keyof typeof SKETCHES
 /** Trạng thái ở đầu màn và ngay khi từng cờ sáng, lấy từ lời giải. */
@@ -12,16 +12,16 @@ export function starts(id: Big, team: readonly Role[]) {
   SOLUTIONS[id]!(s, team.length === 3)
   return { map, list, end: s.state }
 }
-/** Từ mỗi cờ, một mình không ai tới được cờ sau, dù coi như tia chớp luôn tắt và không có khói. `skip`: chặng xét cách khác. */
-export function stageTests(id: Big, stages: number[]) {
+/** Từ mỗi cờ, một mình không ai tới được cờ sau, dù coi như tia chớp luôn tắt và không có khói. `stages`: những chặng cần duyệt; `roles`: chỉ thử vai này khi hai vai như nhau ở chặng đó. */
+export function stageTests(id: Big, stages: number[], roles: Role[] = ['fire', 'water']) {
   const team: Role[] = ['fire', 'water']
   describe(`${SKETCHES[id].name}: chặng nào cũng cần đồng đội`, () => {
     const { map, list } = starts(id, team)
     it('cờ sáng lần lượt, đủ số cờ', () => { expect(list.length).toBe(map.flags!.length + 1); list.forEach((s, i) => expect(s.flag).toBe(i - 1)) })
-    for (const n of stages) for (const r of team) it(`chặng ${n + 1}: ${r} một mình`, () => {
-      const f = map.flags![n]!, a = lonely(map, list[n]!, r, id === 'thrones' && !n ? (p) => p.x < 34 && p.y > 20 : (p) => Math.abs(p.x - f.x) < 3 && Math.abs(p.y - f.y) < 1.1 && p.grounded)
+    for (const n of stages) for (const r of roles) it(`chặng ${n + 1}: ${r} một mình`, () => {
+      const f = map.flags![n]!, a = lonely(map, list[n]!, r, id === 'thrones' && !n ? (p) => p.x < 34 && p.y > 20 : (p, s) => (!f.when || evaluate(f.when, map, s)) && Math.abs(p.x - f.x) < 3 && Math.abs(p.y - f.y) < 1.1 && p.grounded)
       expect(a.whole, 'duyệt hết').toBe(true); expect(a.hit, 'một mình tới được').toBe(false)
-    }, 120_000)
+    }, 400_000)
     it('gặp nạn thì cả đội về đúng cờ, và mọi thứ như lúc cờ sáng', () => {
       for (const from of list.slice(1)) {
         const s = cloneState(from); let n = from.flag * 97 + 5

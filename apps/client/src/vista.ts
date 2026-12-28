@@ -16,7 +16,7 @@ export function levelThumb(id: LevelId): HTMLCanvasElement {
   if (!art) {
     const map = compileLevel(levels[id], [...ROLES]), W = map.tiles[0]!.length, H = map.tiles.length, k = 240 / W
     art = document.createElement('canvas'); art.width = 240; art.height = Math.round(H * k)
-    const c = art.getContext('2d')!; c.scale(k, k); drawBackdrop(c, W, H)
+    const c = art.getContext('2d')!; c.scale(k, k); drawBackdrop(c, W, H, id)
     // Vẽ đất lên tấm riêng, vì hồ được khoét khỏi đất.
     const land = document.createElement('canvas'); land.width = art.width; land.height = art.height
     const l = land.getContext('2d')!; l.scale(k, k); drawTerrain(l, map)

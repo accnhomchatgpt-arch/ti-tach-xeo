@@ -1,6 +1,6 @@
 // node packages/levels/try-stage.ts <màn> [--team=fw] [--seeds=6] [--solo]: thử từng chặng của màn lớn, tính từ mỗi cờ.
 // Bấm loạn 20 giây rồi phải chơi tiếp được tới cờ sau; và không ai một mình tới được cờ sau.
-import { cloneState, compileLevel, createState, ROLES, step, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
+import { cloneState, compileLevel, createState, evaluate, ROLES, step, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
 import { draw } from './draw.ts'
 import { SOLUTIONS } from './solutions.ts'
 import { lonely, Script } from './walker.ts'
@@ -29,7 +29,7 @@ for (const [n, from] of starts.entries()) {
   if (pick && Number(pick) !== n) continue
   const name = `${id} ${team.map((r) => r[0]).join('')} chặng ${n}`
   if (solo) {
-    const next = map.flags![n], notes = team.map((r) => { const a = lonely(map, from, r, id === 'thrones' && n === 0 ? (p) => p.x < 34 && p.y > 20 : next ? (p) => Math.abs(p.x - next.x) < 3 && Math.abs(p.y - next.y) < 1.1 && p.grounded : (_, q) => q.phase === 'LEVEL_COMPLETE'); if (a.hit || !a.whole) bad++; return `${r}:${a.hit ? 'MỘT MÌNH TỚI ĐƯỢC' : a.whole ? 'không' : 'CHƯA DUYỆT HẾT'}(${a.spots})` })
+    const next = map.flags![n], notes = team.filter((r) => !arg('role') || r === arg('role')).map((r) => { const a = lonely(map, from, r, id === 'thrones' && n === 0 ? (p) => p.x < 34 && p.y > 20 : next ? (p, q) => (!next.when || evaluate(next.when, map, q)) && Math.abs(p.x - next.x) < 3 && Math.abs(p.y - next.y) < 1.1 && p.grounded : (_, q) => q.phase === 'LEVEL_COMPLETE'); if (a.hit || !a.whole) bad++; return `${r}:${a.hit ? 'MỘT MÌNH TỚI ĐƯỢC' : a.whole ? 'không' : 'CHƯA DUYỆT HẾT'}(${a.spots})` })
     console.log(notes.some((q) => !q.includes('không')) ? 'XEM ' : 'ĐẠT ', name, notes.join(' ')); continue
   }
   let fine = 0; const notes: string[] = []
