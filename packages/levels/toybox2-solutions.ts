@@ -7,7 +7,7 @@ const onCeiling = (x: number, y: number, near = 0.6): Spot => ({ x, y: y + 1.4, 
 /** Giữ bè cân: ai cũng đứng về chỗ của mình, gặp cọc đá thì nhảy. */
 const sail = (s: Script, id: string, spots: number[], posts: number[], beam = 0) => {
   const all = who(s), b = s.map.barriers[id] as { x: number; w: number; toX: number }, mid = (q: { movers: Record<string, { at: number }> }) => b.x + (b.toX - b.x) * q.movers[id + '.x']!.at + b.w / 2
-  s.steer((q) => Object.fromEntries(all.map((w, i) => { const p = s.at(w), t = (q.time / 60) % 3.4, hold = beam && p.x < beam - 0.7 && !(t > 0.1 && t < 1.6), over = beam && p.x >= beam - 0.7 && p.x < beam + 2.6, want = over ? beam + 3 : hold ? Math.min(beam - 1.7, mid(q) + spots[i]!) : mid(q) + spots[i]!, d = want - p.x, post = posts.some((x) => x - p.x > -0.6 && x - p.x < 1.3); return [w, `${Math.abs(d) < 0.25 ? '' : d > 0 ? 'R' : 'L'}${post ? 'RJ' : ''}`] })), (q) => q.movers[id + '.x']!.at === 1 && all.every((w) => s.at(w).x > beam + 2.4), 80)
+  s.steer((q) => Object.fromEntries(all.map((w, i) => { const p = s.at(w), t = (q.time / 60) % 3.4, hold = beam && p.x < beam - 0.7 && !(t > 0.1 && t < 1.6), home = mid(q) + spots[i]! - (q.movers[id]!.at - 0.5) * 5, over = beam && (p.x >= beam - 0.7 || (!hold && q.movers[id + '.x']!.at === 1)) && p.x < beam + 2.6, want = over ? beam + 3 : hold ? Math.min(beam - 1.7, home) : home, d = want - p.x, post = posts.some((x) => x - p.x > -0.6 && x - p.x < 1.3); return [w, `${Math.abs(d) < 0.25 ? '' : d > 0 ? 'R' : 'L'}${post ? 'RJ' : ''}`] })), (q) => q.movers[id + '.x']!.at === 1 && all.every((w) => s.at(w).x > beam + 2.4), 80)
 }
 
 /** Chờ tới lúc vật này vừa hiện ra. */
