@@ -23,6 +23,17 @@ class Heap<T> { private a: [number, T][] = []; get size() { return this.a.length
   pop(): T { const a = this.a, top = a[0]![1], last = a.pop()!; if (a.length) { a[0] = last; let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < a.length && a[c]![0] < a[m]![0]) m = c; if (m === i) break; [a[m], a[i]] = [a[i]!, a[m]!]; i = m } } return top }
 }
 const clocked = new WeakMap<LevelMap, boolean>()
+const drums = new WeakMap<LevelMap, [string, { x: number; y: number; w: number; h: number }, number][]>()
+/** Những vật bật tắt theo nhịp, kèm chu kỳ tính bằng giây. */
+function beats(map: LevelMap) {
+  let out = drums.get(map)
+  if (!out) {
+    out = []
+    for (const [id, b] of Object.entries(map.barriers)) { const m = /"clock":([\d.]+)/.exec(JSON.stringify(map.signals.find((q) => q.id === id || (b.kind === 'cabin' && q.id === b.drive)) ?? null)); if (m) { const c = b as { w?: number; h?: number }; out.push([id, { x: b.x, y: b.y, w: c.w ?? 1, h: c.h ?? 1 }, Number(m[1])]) } }
+    drums.set(map, out)
+  }
+  return out
+}
 /** `near`: chỉ tính những nền tự chạy ở quanh người này; nền ở xa đang tới đâu thì chưa ảnh hưởng gì. */
 const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) => {
   if (!clocked.has(map)) clocked.set(map, JSON.stringify(map.signals).includes('"clock"'))
@@ -30,13 +41,19 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) =>
   for (const v of Object.values(s.levers)) k += v ? 1 : 0
   for (const v of Object.values(s.barriers)) k += v >= 0.5 ? 1 : 0
   for (const v of Object.values(s.signals)) k += v.on ? 1 : 0
-  for (const [id, v] of Object.entries(s.movers)) if (!near || ((b) => b.kind !== 'mover' || !(b.loop || b.swing || b.orbit) || (Math.min(b.x, b.to.x) - 24 < near.x && Math.max(b.x, b.to.x) + 40 > near.x && Math.min(b.y, b.to.y) - 9 < near.y && Math.max(b.y, b.to.y) + 9 > near.y))(map.barriers[id]!)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
+  for (const [id, v] of Object.entries(s.movers)) if (!near || ((b) => !b || b.kind !== 'mover' || !(b.loop || b.swing || b.orbit) || (Math.min(b.x, b.to.x) - 24 < near.x && Math.max(b.x, b.to.x) + 40 > near.x && Math.min(b.y, b.to.y) - 9 < near.y && Math.max(b.y, b.to.y) + 9 > near.y))(map.barriers[id]!)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
   for (const c of s.crates) k += `;${Math.round(c.x * 2)},${Math.round(c.y)}`
-  // Tia theo nhịp ở xa thì đang sáng hay tắt cũng không ảnh hưởng gì tới người này.
-  if (near && clocked.get(map) && !Object.entries(map.barriers).some(([id, b]) => b.kind === 'beam' && Math.abs(b.x + b.w / 2 - near.x) < 14 + b.w / 2 && Math.abs(b.y + b.h / 2 - near.y) < 9 + b.h / 2 && JSON.stringify(map.signals.find((q) => q.id === id) ?? null).includes('"clock"'))) return k
+  // Quả cầu và phòng biết đi: chỉ kể thứ ở gần.
+  for (const b of s.balls) if (b.lost || !near || (Math.abs(b.x - near.x) < 22 && Math.abs(b.y - near.y) < 14)) k += `o${Math.round(b.x * 2)},${Math.round(b.y)},${Math.round(b.vx / 2)}${b.lost ? '-' : ''}`
+  // Vật theo nhịp ở xa thì đang bật hay tắt cũng không ảnh hưởng gì tới người này.
+  if (near && clocked.get(map)) {
+    let t = ''
+    for (const [id, b, every] of beats(map)) if (Math.abs(b.x + b.w / 2 - near.x) < 14 + b.w / 2 && Math.abs(b.y + b.h / 2 - near.y) < 9 + b.h / 2) { const now = `|${every}:${Math.floor((s.time % (every * 60)) / HOLD)}`; if (!t.includes(now)) t += now; void id }
+    return k + t
+  }
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
 }
-const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.flung ? p.vx : p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.hang}${p.jumpHeld ? 1 : 0}${p.flung ? 1 : 0}${p.grip}`
+const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.flung ? p.vx : p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.hang}${p.jumpHeld ? 1 : 0}${p.flung ? 1 : 0}${p.grip}${p.up ? '^' : ''}${p.stuck > 0 ? `s${Math.ceil(p.stuck / 60)}` : p.stuck < 0 ? 'f' : ''}${p.line && p.grip ? `l${Math.round(p.line * 2)},${Math.round(p.vx)},${Math.round(p.vy / 2)}` : ''}${p.vy > 14 ? `t${Math.round(p.y - p.top)}` : ''}${p.air < 600 ? `a${Math.ceil(p.air / 60)}` : ''}`
 interface Node { s: GameState; from: Node | null; move: number; ticks: number }
 const track = (n: Node) => { const out: Input[] = []; for (let k: Node | null = n; k?.from; k = k.from) for (let i = 0; i < HOLD; i++) out.unshift(MOVES[k.move]!); return out }
 

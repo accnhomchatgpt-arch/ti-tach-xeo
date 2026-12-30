@@ -90,7 +90,7 @@ const ringUp = (map: LevelMap, s: GameState, id: string) => { const b = map.barr
 /** Hất một người (và mọi người đang đứng trên đầu họ) lên cao `up` ô. */
 function fling(w: World, p: PlayerState, up: number, vx: number): void {
   const riders = ridersOf(w, p)
-  Object.assign(p, { vx, vy: -Math.sqrt(2 * C.GRAVITY * up), grounded: false, rising: false, climbing: false, coyote: 0, jumpBuffer: 0, flung: true })
+  Object.assign(p, { vx, vy: -Math.sqrt(2 * C.GRAVITY * up), grounded: false, rising: false, climbing: false, coyote: 0, jumpBuffer: 0, flung: true, top: p.y })
   for (const q of riders) fling(w, q, up, vx)
 }
 
@@ -273,7 +273,7 @@ function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: Ga
     const floor = floorBetween(w, p.role, p.x, p.y, ny, true, p)
     if (floor !== null) {
       p.y = floor; p.grounded = true
-      if (p.vy > 6) events.push({ type: 'land', role: p.role, x: p.x, y: p.y, v: p.vy })
+      if (p.vy > 6) events.push({ type: 'land', role: p.role, x: p.x, y: p.y, v: p.vy, h: Math.max(0, p.y - p.top) })
       p.vy = 0
     } else p.y = ny
   }
@@ -373,18 +373,20 @@ export function simulate(map: LevelMap, state: GameState, inputs: Inputs, events
   for (const [id, b] of Object.entries(map.barriers)) {
     if (b.kind === 'seesaw' && b.launch) {
       const mid = b.x + b.w / 2, on = (p: { x: number; y: number }) => p.x > b.x && p.x < b.x + b.w && Math.abs(p.y - b.y) < b.drop + 0.5
-      for (const e of [...events]) if (e.type === 'land' && on(e)) for (const p of state.players) if (p.role !== e.role && !p.dead && p.grounded && on(p) && (p.x - mid) * (e.x - mid) < 0) { fling(w, p, b.power ? Math.min(b.launch, Math.max(1.5, ((b.power * e.v! * e.v!) / (2 * C.GRAVITY)) * (1 + 0.35 * ridersOf(w, state.players.find((q) => q.role === e.role)!).length))) : b.launch, p.x > mid ? C.SEESAW_SIDE : -C.SEESAW_SIDE); events.push({ type: 'spring', role: p.role, x: p.x, y: p.y }) }
+      for (const e of [...events]) if (e.type === 'land' && on(e)) for (const p of state.players) if (p.role !== e.role && !p.dead && p.grounded && on(p) && (p.x - mid) * (e.x - mid) < 0) { fling(w, p, b.power ? Math.min(b.launch, Math.max(1.5, b.power * e.h! * (1 + 0.35 * ridersOf(w, state.players.find((q) => q.role === e.role)!).length))) : b.launch, p.x > mid ? C.SEESAW_SIDE : -C.SEESAW_SIDE); events.push({ type: 'spring', role: p.role, x: p.x, y: p.y }) }
     } else if (b.kind === 'spring' && (state.signals[id]?.on ?? true)) {
       for (const p of state.players) if (!p.dead && p.grounded && Math.abs(p.y - b.y) < EPS && p.x > b.x && p.x < b.x + b.w) { fling(w, p, b.up, b.side ?? p.vx); events.push({ type: 'spring', role: p.role, x: p.x, y: p.y }) }
     } else if (b.kind === 'tramp' && live(state, id)) {
       const on = (p: { x: number; y: number }) => Math.abs(p.y - b.y) < EPS && p.x > b.x && p.x < b.x + b.w
+      // `line` âm: đang nảy trên bạt. Người để mặc cho nảy thì không hất bạn nữa, nếu không cả đội nảy mãi không dừng.
+      for (const p of state.players) if (p.grounded && p.line < 0 && !on(p)) p.line = 0
       for (const e of [...events]) if (e.type === 'land' && on(e)) {
-        // Rơi nhanh hết cỡ thì nảy hết cỡ.
-        const fell = e.v! > C.MAX_FALL - 0.5 ? b.max : (e.v! * e.v!) / (2 * C.GRAVITY)
+        const idle = state.players.some((p) => p.role === e.role && p.line < 0 && !inputs[p.role]?.jump)
+        const fell = e.h!
         for (const p of state.players) if (!p.dead && p.grounded && !p.up && on(p)) {
           const self = p.role === e.role, up = self ? Math.min(b.max * 0.6, fell * 0.8 + (inputs[p.role]?.jump ? 2.2 : 0)) : Math.min(b.max, fell + 3)
-          if (up < 1) continue
-          const { vx } = p; fling(w, p, up, vx); p.flung = false; events.push({ type: 'spring', role: p.role, x: p.x, y: p.y })
+          if (up < 1 || (!self && idle)) { if (self) p.line = 0; continue }
+          const { vx } = p; fling(w, p, up, vx); p.flung = false; p.line = -1; events.push({ type: 'spring', role: p.role, x: p.x, y: p.y })
         }
       }
     } else if (b.kind === 'ring' && ringUp(map, state, id)) {
@@ -396,6 +398,7 @@ export function simulate(map: LevelMap, state: GameState, inputs: Inputs, events
   // Bị dây giật khỏi vòng thì buông tay.
   for (const p of state.players) { const b = p.grip ? map.barriers[p.grip] : undefined; if (b?.kind === 'ring' && hypot(p.x - b.x, p.y - C.BODY_H - b.y) > 0.05) { p.grip = ''; p.brace = false } }
   for (const p of state.players) {
+    p.top = p.grounded || p.climbing || p.grip || p.hang ? p.y : Math.min(p.top, p.y)
     if (p.dead) continue
     if (toys) breathe(map, state, p)
     const cause = p.y - C.BODY_H > map.tiles.length ? 'fall' : p.air <= 0 ? 'air' : touchedHazard(w, p)

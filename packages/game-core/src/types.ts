@@ -179,6 +179,8 @@ export interface PlayerState {
   stuck: number
   /** Vừa qua cửa dịch chuyển, phải thả nút ra mới qua tiếp được. */
   cool: number
+  /** Chỗ cao nhất kể từ lúc rời đất, để biết rơi từ bao cao. */
+  top: number
 }
 
 /**
@@ -229,7 +231,7 @@ export interface GameState {
 }
 
 export type GameEvent =
-  | { type: 'jump' | 'land' | 'spring' | 'toss' | 'grip' | 'warp' | 'stuck' | 'free' | 'bump'; role: Role; x: number; y: number; /** Tốc độ lúc chạm đất. */ v?: number }
+  | { type: 'jump' | 'land' | 'spring' | 'toss' | 'grip' | 'warp' | 'stuck' | 'free' | 'bump'; role: Role; x: number; y: number; /** Tốc độ và độ cao rơi lúc chạm đất. */ v?: number; h?: number }
   | { type: 'break' | 'turn'; id: string; x: number; y: number }
   | { type: 'death'; role: Role; x: number; y: number; cause: DeathCause }
   | { type: 'gem'; role: Role; x: number; y: number; gem: number }

@@ -16,7 +16,7 @@ export function createState(map: LevelMap, roles: readonly Role[]): GameState {
       if (!s) throw new Error('Thiếu vị trí xuất phát')
       return {
         role, x: s.x, y: s.y, vx: 0, vy: 0, facing: 1, grounded: true, climbing: false,
-        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, grip: '', flung: false, dead: false, atExit: false, up: false, line: 0, air: AIR_TICKS, stuck: 0, cool: 0,
+        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, grip: '', flung: false, dead: false, atExit: false, up: false, line: 0, air: AIR_TICKS, stuck: 0, cool: 0, top: s.y,
       }
     }),
     gems: map.gems.map(() => false),
