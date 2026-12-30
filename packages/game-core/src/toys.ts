@@ -265,7 +265,7 @@ export function stepToys(w: World, s: GameState, events: GameEvent[]) {
   for (const [id, b] of all(map, 'boat')) {
     const m = s.movers[id]!, go = s.movers[id + '.x']!, was = boatPlank(b, s, id), on = ridersOn(s, was), turn = [...on.map((p) => p.x), ...s.balls.flatMap((q, i) => (!q.lost && map.balls![i]!.deck === id && Math.abs(q.y - plankY(was, q.x)) < 0.3 ? [q.x] : []))].reduce((n, x) => n + (x - was.px) / (b.w / 2), 0)
     // Đang neo ở bến thì chỉ nghiêng nhẹ, để người lên sau không bị hất.
-    const sway = (go.at === 0 && on.length < s.players.length) || go.at === 1 ? 0.12 : 0.5, aim = 0.5 + Math.min(sway, Math.max(-sway, turn * 0.5)), rate = 0.55 * C.DT
+    const sway = (go.at === 0 && on.length < s.players.length) || go.at === 1 ? 0.1 : 0.5, aim = 0.5 + Math.min(sway, Math.max(-sway, turn * 0.5)), rate = 0.55 * C.DT
     m.at = Math.abs(aim - m.at) <= rate ? aim : m.at + Math.sign(aim - m.at) * rate
     // Đủ cả đội trên bè thì mới rời bến.
     if (on.length && (go.at > 0 || on.length === s.players.length) && live(s, id)) go.at = Math.min(1, go.at + (b.speed * Math.max(0.15, 1 - Math.abs(m.at - 0.5) * 2.2) * C.DT) / Math.abs(b.toX - b.x))
