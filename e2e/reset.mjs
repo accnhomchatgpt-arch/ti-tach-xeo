@@ -28,7 +28,7 @@ for (const team of [['fire', 'water', 'acid'], ['fire', 'water'], ['fire', 'acid
 await page.evaluate(() => pickLevel('temple')); await page.waitForFunction(() => scene.map.id === 'w1-l01' && scene.state.movers.lift)
 for (const team of [['fire', 'water'], ['fire', 'water', 'acid']]) {
   await page.evaluate((team) => {
-    scene.slots = [...team]; scene.restart(team); const s = scene.state; window.start = JSON.stringify({ ...s, tick: 0, resets: 0, phaseTicks: 0 })
+    scene.slots = [...team]; scene.restart(team); const s = scene.state; window.start = JSON.stringify({ ...s, tick: 0, resets: 0, seen: 0, phaseTicks: 0 })
     s.phase = 'PLAYING'; s.gems.fill(true); s.crates[0].x = 11
     for (const k in s.levers) s.levers[k] = true
     s.players.forEach((p, i) => Object.assign(p, [{ x: 12, y: 6 }, { x: 24.7, y: 18 }, { x: 18, y: 10 }][i]))
@@ -36,7 +36,7 @@ for (const team of [['fire', 'water'], ['fire', 'water', 'acid']]) {
   await page.waitForFunction(() => scene.state.time > 60)
   const busy = await page.evaluate(() => { const s = scene.state; const n = [Object.values(s.barriers).some((v) => v > 0) || s.movers.lift.at > 0, Object.values(s.held).some((h) => h.length), Object.values(s.signals).some((g) => g.on)]; Object.assign(s.players[0], { x: 22.5, y: 5.8, grounded: false }); return n.every(Boolean) })
   await page.waitForFunction(() => scene.state.phase === 'LEVEL_READY' && scene.state.resets === 1, null, { timeout: 15000 })
-  check(busy && await page.evaluate(() => JSON.stringify({ ...scene.state, tick: 0, resets: 0, phaseTicks: 0 }) === start), `Đền, đội ${team.length} người: chết giữa puzzle, toàn bộ trạng thái về đúng như lúc đầu`)
+  check(busy && await page.evaluate(() => JSON.stringify({ ...scene.state, tick: 0, resets: 0, seen: 0, phaseTicks: 0 }) === start), `Đền, đội ${team.length} người: chết giữa puzzle, toàn bộ trạng thái về đúng như lúc đầu`)
 }
 check(!errors.length, `Không có lỗi JavaScript ${errors.join('; ')}`)
 await browser.close(); process.exitCode = failed ? 1 : 0
