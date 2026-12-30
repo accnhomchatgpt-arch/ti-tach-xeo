@@ -101,7 +101,7 @@ export const ROUND3 = {
       slab(50, 11, 63); d.rock(8, 57, 2, 1); d.rock(4, 55, 2, 1); d.rock(8, 53, 2, 1); d.rock(5, 51, 2, 1)
       d.plate('a1', 26, 50); d.plate('a2', 23, 50); d.door('d1', 29, 50, 7); d.plate('a3', 34, 50); block(d, 46, 50, 2, 2)
       slab(41, 1, 56); d.spring('sp', 58, 50, 3, 10.5); d.air(34, 41, 3, 2); block(d, 44, 41, 2, 2); block(d, 18, 41, 2, 2); d.crumble('c2', 34, 41, 3)
-      slab(32, 7, 63); d.ladder(6, 32, 9); block(d, 20, 32, 2, 2); block(d, 34, 32, 2, 1)
+      d.flag(12.6, 41); slab(32, 7, 63); d.ladder(6, 32, 9); block(d, 20, 32, 2, 2); block(d, 34, 32, 2, 1)
       slab(23, 1, 50); for (const [i, [x, y]] of ([[56, 30], [60, 28], [56, 26], [52, 24]] as const).entries()) d.crumble(`k${i}`, x, y, 2)
       d.plate('b1', 38, 23); d.plate('b2', 41, 23); d.door('d2', 35, 23, 7); d.plate('b3', 29, 23)
       slab(14, 10, 63); d.spring('sp2', 4, 23, 3, 11); d.exits(14, 40, 44, 48)

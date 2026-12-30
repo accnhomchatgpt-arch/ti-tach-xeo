@@ -1,4 +1,4 @@
-// Nút Bản đồ trên màn cỡ điện thoại: chỉ có ở các màn 30 đến 44, thu trọn bản đồ, game vẫn chạy và vẫn điều khiển được, bấm lại thì về như cũ.
+// Nút Bản đồ trên màn cỡ điện thoại: chỉ có ở các màn từ sáu khu trở lên, thu trọn bản đồ, game vẫn chạy và vẫn điều khiển được, bấm lại thì về như cũ.
 import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
 const { chromium } = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright')
@@ -7,8 +7,9 @@ const browser = await chromium.launch(), errors = []
 for (const [w, h] of [[800, 360], [667, 375], [1024, 768]]) {
   const page = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(); page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(new URL('../apps/client/dist-single/index.html#debug', import.meta.url).href); await page.waitForFunction(() => window.scene?.state && !document.getElementById('loading'))
-  for (const id of ['training', 'temple', 'gorge', 'smoke', 'thrones']) { await page.evaluate((i) => pickLevel(i), id); check(await page.locator('#map-btn').isHidden(), `${w}×${h} ${id}: không có nút Bản đồ`) }
-  for (const id of ['shrine', 'chains', 'prism', 'fortress', 'bonds', 'springs', 'skygarden', 'avalanche', 'handhold', 'mine', 'funfair', 'clock', 'counterweight', 'liars', 'volcano']) {
+  for (const id of ['training', 'temple', 'gorge', 'smoke', 'thrones', 'stilts', 'boxes', 'weigh', 'twinmaze']) { await page.evaluate((i) => pickLevel(i), id); check(await page.locator('#map-btn').isHidden(), `${w}×${h} ${id}: không có nút Bản đồ`) }
+  for (const id of ['shrine', 'chains', 'prism', 'fortress', 'bonds', 'springs', 'skygarden', 'avalanche', 'handhold', 'mine', 'funfair', 'clock', 'counterweight', 'liars', 'volcano',
+    'glacier', 'signs', 'gondola', 'trampolines', 'silence', 'gears', 'flood', 'canopy', 'catapult', 'rooftops', 'mansion', 'skytrain', 'giant', 'reactor', 'spider', 'meltdown', 'carnival']) {
     await page.evaluate((i) => pickLevel(i), id); await page.waitForTimeout(100)
     const seen = await page.evaluate(() => { const r = scene.cameras.main.worldView, q = scene.state.players[0]; return q.x * 40 > r.x && q.x * 40 < r.right && q.y * 40 <= r.bottom && q.y * 40 > r.y })
     check(seen, `${w}×${h} ${id}: vào màn là thấy ngay nhân vật`)

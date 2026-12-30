@@ -41,6 +41,7 @@ Nhạc và âm thanh do game tự tổng hợp từ bản nhạc trong `apps/cli
 - [Năm màn bản đồ lớn: ánh sáng và gương, ghế xích đu, nút Bản đồ](docs/08-nam-man-ban-do-lon.md)
 - [Các màn bản đồ lớn 36, 39, 41, 42, 44](docs/11-muoi-man-moi.md)
 - [Năm màn vận động 35, 37, 38, 40, 43: ném nhau, nắm tay, chạy trốn, bẫy bất ngờ](docs/12-nam-man-van-dong.md)
+- [Bốn mươi màn mới 45 đến 84: danh sách, luật chung, cách kiểm thử](docs/13-bon-muoi-man.md)
 - [Tiến trình và mở khóa màn](docs/09-tien-trinh-mo-khoa.md)
 - [Quyền Trưởng phòng](docs/10-quyen-truong-phong.md)
 - [Đưa game lên Internet](docs/05-dua-len-internet.md)

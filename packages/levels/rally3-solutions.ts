@@ -62,7 +62,7 @@ export const ROUND3_SOLUTIONS: Record<string, Solve> = {
     s.local = true; const L = three ? '3' : '2', legs = (y: number, ...xs: number[]) => together(s, y, ...xs), up = (...at: [number, number][]) => { for (const w of [...who(s)].reverse()) for (const [x, y] of at) s.go({ [w]: { x, y, near: 0.8 } }) }
     legs(68, 14, 23, 30, 43, 54); up([55, 59]); legs(59, 46, 36, 29, 20, 12); up([8.8, 57], [5, 55], [8.8, 53], [6, 51], [13, 50]); legs(50, 18); gateway(s, ['a1', 'a2'], 'a3', [31, 50]); s.go({ [L]: [37, 50] })
     legs(50, 42, 50, 55); for (const w of [...who(s)].reverse()) { s.go({ [w]: { x: 59.5, y: 50, done: (_, p) => p.flung } }).go({ [w]: { x: 54.6, y: 41, near: 1 } }).go({ [w]: [48 + Number(w), 41] }) }
-    legs(41, 40, 30, 22, 14, 6); up([8.4, 32]); legs(32, 16, 25, 38, 53); up([57, 30], [61, 28], [57, 26], [53, 24], [48.6, 23]); legs(23, 44); gateway(s, ['b1', 'b2'], 'b3', [32, 23]); s.go({ [L]: [26, 23] }); legs(23, 18, 9)
+    legs(41, 40, 30, 22, 13); s.flag(0); legs(41, 6); up([8.4, 32]); legs(32, 16, 25, 38, 53); up([57, 30], [61, 28], [57, 26], [53, 24], [48.6, 23]); legs(23, 44); gateway(s, ['b1', 'b2'], 'b3', [32, 23]); s.go({ [L]: [26, 23] }); legs(23, 18, 9)
     for (const w of who(s)) s.go({ [w]: { x: 5.5, y: 23, done: (_, p) => p.flung } }).go({ [w]: { x: 12, y: 14, near: 1.4 } }).go({ [w]: [18 - Number(w), 14] }); s.exits()
   },
   lighthouse: (s, three) => {
