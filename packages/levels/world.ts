@@ -4,6 +4,7 @@ import { GRAND } from './grand.ts'
 import { QUEST } from './quest.ts'
 import { ROUND1 } from './rally1.ts'
 import { ROUND2 } from './rally2.ts'
+import { ROUND3 } from './rally3.ts'
 import { all, always, any, draw, held, hold, latch, lever, not, sig, timer, type Sketch } from './draw.ts'
 
 /** Hai mươi màn, khó dần. Mỗi màn một cách phối hợp riêng; bản đồ chung cho 2 và 3 người, chỉ khác luật. */
@@ -467,5 +468,6 @@ export const SKETCHES = {
   ...QUEST,
   ...ROUND1,
   ...ROUND2,
+  ...ROUND3,
 } satisfies Record<string, Sketch>
 export { draw }
