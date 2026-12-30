@@ -1,6 +1,6 @@
 import * as C from './constants.ts'
 import { hypot } from './math.ts'
-import { beamBox, cell, HAZARD, moveCrate, plankY, STATIC, stepPuzzle, type World } from './puzzle.ts'
+import { beamBox, cell, HAZARD, moveCrate, plankOf, plankY, STATIC, stepPuzzle, type World } from './puzzle.ts'
 import { all, anchorOf, ballHits, carried, hookFor, live, magnetFor, pushOn, surface, touchBalls, upside, type Push } from './toys.ts'
 import { climbRope, pullRopes, ropeOn } from './rope.ts'
 import { NO_INPUT, type GameEvent, type GameState, type Input, type LevelMap, type PlayerState, type Role } from './types.ts'
@@ -372,7 +372,7 @@ export function simulate(map: LevelMap, state: GameState, inputs: Inputs, events
   else for (const p of state.players) p.hang = 0
   for (const [id, b] of Object.entries(map.barriers)) {
     if (b.kind === 'seesaw' && b.launch) {
-      const mid = b.x + b.w / 2, on = (p: { x: number; y: number }) => p.x > b.x && p.x < b.x + b.w && Math.abs(p.y - b.y) < b.drop + 0.5
+      const mid = b.x + b.w / 2, k = b.power ? plankOf(b, state.movers[id]!.at) : null, on = (p: { x: number; y: number }) => p.x > b.x && p.x < b.x + b.w && (k ? Math.abs(p.y - plankY(k, p.x)) < 0.3 : Math.abs(p.y - b.y) < b.drop + 0.5)
       for (const e of [...events]) if (e.type === 'land' && on(e)) for (const p of state.players) if (p.role !== e.role && !p.dead && p.grounded && on(p) && (p.x - mid) * (e.x - mid) < 0) { fling(w, p, b.power ? Math.min(b.launch, Math.max(1.5, b.power * e.h! * (1 + 0.35 * ridersOf(w, state.players.find((q) => q.role === e.role)!).length))) : b.launch, p.x > mid ? C.SEESAW_SIDE : -C.SEESAW_SIDE); events.push({ type: 'spring', role: p.role, x: p.x, y: p.y }) }
     } else if (b.kind === 'spring' && (state.signals[id]?.on ?? true)) {
       for (const p of state.players) if (!p.dead && p.grounded && Math.abs(p.y - b.y) < EPS && p.x > b.x && p.x < b.x + b.w) { fling(w, p, b.up, b.side ?? p.vx); events.push({ type: 'spring', role: p.role, x: p.x, y: p.y }) }

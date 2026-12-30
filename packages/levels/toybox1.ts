@@ -39,7 +39,7 @@ export const TOYBOX1 = {
     ...land(4, 2, (d) => {
       hall(d, 1, 30, 3, 32); d.spawn(32, 2.5, 4.5, 6.5); d.plate('p0', 9, 32); d.add('fan0', { kind: 'wind', x: 14, y: 8, w: 4, h: 24, vy: -7 }); d.rock(19, 12, 12, 1); d.plate('p1', 27, 12); d.rock(22, 23, 4, 1); d.rock(6, 18, 5, 1); d.flag(23, 12)
       d.air(31, 3, 28, 33); d.rock(31, 12, 6, 2); const fan = (id: string, x: number, w: number) => d.add(id, { kind: 'wind', x, y: 6, w, h: 18, vy: -6 }); fan('fan1', 38, 5); fan('fan2', 46, 5); fan('fan3', 54, 4)
-      hall(d, 59, 69, 3, 12); d.flag(61, 12); d.plate('p2', 63.6, 12); d.plate('p3', 65.6, 12); d.add('gale', { kind: 'wind', x: 68, y: 3, w: 38, h: 9, vx: 8 }); d.ball(72, 12, 1.2); d.add('wall0', { kind: 'door', x: 90, y: 3, w: 1, h: 9, crack: 4 }); d.add('wall1', { kind: 'door', x: 98, y: 3, w: 1, h: 9, crack: 4 })
+      hall(d, 59, 69, 3, 12); d.flag(61, 12); d.plate('p2', 63.6, 12); d.plate('p3', 65.6, 12); d.add('gale', { kind: 'wind', x: 68, y: 3, w: 38, h: 9, vx: 8 }); d.ball(73, 12, 1.3); block(d, 68, 12, 2, 2); d.rock(71, 8, 6, 1); d.add('wall0', { kind: 'door', x: 90, y: 3, w: 1, h: 9, crack: 4 }); d.add('wall1', { kind: 'door', x: 98, y: 3, w: 1, h: 9, crack: 4 })
       d.plate('p4', 104.5, 12); gulf(d, 107, 12, 9, 17); d.air(107, 12, 9, 8); d.pool('F', 107, 20, 3); d.pool('W', 110, 20, 3); d.pool('A', 113, 20, 3); d.add('gust', { kind: 'wind', x: 106, y: 3, w: 11, h: 9, vx: 7 }); d.plate('p5', 119, 12); d.flag(121, 12)
       d.air(123, 12, 4, 20); d.add('soft', { kind: 'wind', x: 123, y: 13, w: 4, h: 18, vy: 5 }); hall(d, 88, 39, 24, 32); d.add('blow', { kind: 'wind', x: 97, y: 24, w: 24, h: 8, vx: 10 }); block(d, 115, 32, 1, 2); block(d, 106, 32, 1, 2); d.pool('F', 100, 32, 1); d.pool('W', 101, 32, 1); d.pool('A', 102, 32, 1); d.exits(32, 90, 92.3, 94.6)
       d.gem('fire', [24, 21.6], [111, 9]); d.gem('water', [48.5, 4.6], [110, 29]); d.gem('acid', [40.5, 9], [94, 8]); d.gem('team', [8, 16.6], [125, 26])
@@ -52,9 +52,9 @@ export const TOYBOX1 = {
     id: 'catapult', name: 'Bập Bênh Khổng Lồ',
     ...land(3, 2, (d) => {
       const see = (id: string, x: number, y: number, w: number, launch: number) => d.add(id, { kind: 'seesaw', x, y, w, drop: 2, launch, power: 3 })
-      hall(d, 1, 31, 3, 33); d.spawn(33, 1.6, 2.6, 3.6); d.air(11, 33, 12, 3); see('see0', 11, 33, 12, 18); d.rock(5, 27, 4, 6); d.ladder(4, 27, 6); d.ladder(9, 27, 6); d.rock(26, 24, 6, 12); d.rock(3, 20, 6, 1); d.lever('u0', 4.4, 20); lift(d, 'e0', 24, 33, 2, [24, 24], 5); d.door('g0', 31, 24, 21)
+      hall(d, 1, 31, 3, 33); d.spawn(33, 1.6, 2.6, 3.6); d.air(11, 33, 12, 2); see('see0', 11, 33, 12, 18); d.rock(5, 27, 4, 6); d.ladder(4, 27, 6); d.ladder(9, 27, 6); d.rock(26, 24, 6, 12); d.rock(3, 20, 6, 1); d.lever('u0', 4.4, 20); lift(d, 'e0', 24, 33, 2, [24, 24], 5); d.door('g0', 31, 24, 21)
       d.add('v0', { kind: 'veil', x: 1, y: 3, w: 5, h: 8 }); d.rock(1, 11, 5, 1)
-      d.air(32, 3, 31, 33); d.rock(32, 24, 7, 12); d.flag(37, 24); d.rock(33, 19, 3, 5); d.ladder(32, 19, 5); d.ladder(36, 19, 5); see('see1', 39, 24, 12, 14); d.rock(44, 27, 2, 9); d.rock(56, 19, 7, 17); d.lever('u1', 60, 19); d.bridge('b1', 51, 24, 4); d.ladder(55, 19, 5); d.rock(55, 24, 1, 12); d.flag(61.4, 19)
+      d.air(32, 3, 31, 33); d.rock(32, 24, 7, 12); d.flag(37, 24); d.rock(33, 19, 3, 5); d.ladder(32, 19, 5); d.ladder(36, 19, 5); see('see1', 39, 24, 12, 14); d.rock(39, 26, 12, 10); d.rock(56, 19, 7, 17); d.lever('u1', 60, 19); d.bridge('b1', 51, 24, 4); d.ladder(55, 19, 5); d.rock(55, 24, 1, 12); d.flag(61.4, 19)
       d.air(63, 3, 32, 30); d.rock(63, 19, 5, 14); d.ladder(68, 19, 14); d.air(71, 33, 14, 2); see('see2', 71, 33, 14, 23); d.rock(89, 15, 6, 1); lift(d, 'e1', 87, 33, 2, [87, 15], 7); d.lever('u2', 89.8, 15); d.exits(15, 91, 92.6, 94.2); d.rock(75, 11, 5, 1)
       d.gem('fire', [27, 21.4], [52, 13]); d.gem('water', [14, 22], [78, 9.6]); d.gem('acid', [34, 17.4], [85, 18]); d.gem('team', [3, 9.4], [93, 31.6])
     }),

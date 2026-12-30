@@ -48,7 +48,7 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) =>
   // Vật theo nhịp ở xa thì đang bật hay tắt cũng không ảnh hưởng gì tới người này.
   if (near && clocked.get(map)) {
     let t = ''
-    for (const [id, b, every] of beats(map)) if (Math.abs(b.x + b.w / 2 - near.x) < 14 + b.w / 2 && Math.abs(b.y + b.h / 2 - near.y) < 9 + b.h / 2) { const now = `|${every}:${Math.floor((s.time % (every * 60)) / HOLD)}`; if (!t.includes(now)) t += now; void id }
+    for (const [id, b, every] of beats(map)) if (Math.abs(b.x + b.w / 2 - near.x) < (map.barriers[id]!.kind === 'beam' ? 14 : 8) + b.w / 2 && Math.abs(b.y + b.h / 2 - near.y) < 9 + b.h / 2) { const now = `|${every}:${Math.floor((s.time % (every * 60)) / HOLD)}`; if (!t.includes(now)) t += now }
     return k + t
   }
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
@@ -190,11 +190,12 @@ export class Script {
   /** Chờ lâu dần tới khi đoạn sau chạy trót lọt, dùng cho chỗ phải canh nhịp. */
   timed(run: (s: Script) => void, max = 200): this {
     if (this.skip >= 0) return this
-    let why = ''
+    let why = '', last: Script['log'] = []
     for (let wait = 0; wait <= max; wait += 10) {
       const s = new Script(this.map, this.team, cloneState(this.state)); s.keep = this.keep; s.local = this.local; s.limit = this.limit; s.near = this.near
-      try { for (let i = 0; i < wait; i++) s.tick({}); run(s); this.log.push(...s.log); Object.assign(this.state, s.state); return this } catch (e) { why = (e as Error).message }
+      try { for (let i = 0; i < wait; i++) s.tick({}); run(s); this.log.push(...s.log); Object.assign(this.state, s.state); return this } catch (e) { why = (e as Error).message; last = s.log }
     }
+    this.log.push(...last)
     throw new Error(`không canh được nhịp: ${why}`)
   }
   near = 0.2

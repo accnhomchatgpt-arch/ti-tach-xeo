@@ -83,14 +83,14 @@ export type Barrier =
   | { kind: 'cabin'; x: number; y: number; w: number; h: number; drive: string; seconds: number; turn?: 1 | -1; stops?: { x: number; y: number }[] }
   /** Kim đồng hồ: thanh dài `len` mỗi bên, quay quanh (x, y) một vòng `turn` giây (âm là quay ngược). Dốc quá thì trượt xuống. */
   | { kind: 'hand'; x: number; y: number; len: number; turn: number; from: number }
-  /** Bè chòng chành: nghiêng theo chỗ đứng, chạy từ `x` tới `toX` khi có người; nghiêng nhiều thì chạy chậm và mọi thứ trượt đi. */
+  /** Bè chòng chành: nghiêng theo chỗ đứng, chạy từ `x` tới `toX` khi cả đội đã lên; nghiêng nhiều thì chạy chậm và mọi thứ trượt đi. */
   | { kind: 'boat'; x: number; y: number; w: number; toX: number; speed: number; drop: number }
   /** Đèn chiếu sáng quanh nó trong bán kính `r`. */
   | { kind: 'lamp'; x: number; y: number; r: number }
   /** Vách giả che lối bí mật; chỉ là hình vẽ, đi xuyên qua được. */
   | { kind: 'veil'; x: number; y: number; w: number; h: number }
 export interface Box { x: number; y: number; w: number; h: number }
-/** Quả cầu lăn, đáy ở `y`. `heavy`: số người đẩy thì mới đủ lực; `go`: đứng yên tới khi tín hiệu này bật; `deadly`: chạm là gặp nạn; `deck`: rơi mất thì trở lại giữa bè này. */
+/** Quả cầu lăn, đáy ở `y`. `heavy`: số người đẩy thì mới đủ lực; `go`: nằm yên ở chỗ xuất phát tới khi tín hiệu này bật; `deadly`: chạm là gặp nạn; `deck`: rơi mất thì trở lại giữa bè này. */
 export interface BallSpot { x: number; y: number; r: number; heavy?: number; go?: string; deadly?: boolean; deck?: string; /** Tự lăn với tốc độ này ngay khi được thả. */ vx?: number }
 export interface BallState { x: number; y: number; vx: number; vy: number; lost: number }
 export interface CrateSpot { x: number; y: number; /** Giới hạn tâm hộp, để không đẩy vào chỗ kẹt. */ min?: number; max?: number; /** Số người phải cùng đẩy. */ heavy?: number }

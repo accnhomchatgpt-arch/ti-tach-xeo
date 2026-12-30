@@ -152,7 +152,7 @@ function stepCabins(map: LevelMap, s: GameState, events: GameEvent[]) {
 
 // ---------- Quả cầu ----------
 /** Cầu bị giữ lại tới khi có tín hiệu. */
-const held = (map: LevelMap, s: GameState, i: number) => { const g = map.balls![i]!.go; return !!g && !s.signals[g]?.on }
+const held = (map: LevelMap, s: GameState, i: number) => { const g = map.balls![i]!.go; return !!g && !s.signals[g]?.on && s.balls[i]!.x === map.balls![i]!.x }
 function stepBalls(w: World, s: GameState, events: GameEvent[]) {
   const { map } = w
   s.balls.forEach((b, i) => {
@@ -264,9 +264,11 @@ export function stepToys(w: World, s: GameState, events: GameEvent[]) {
   }
   for (const [id, b] of all(map, 'boat')) {
     const m = s.movers[id]!, go = s.movers[id + '.x']!, was = boatPlank(b, s, id), on = ridersOn(s, was), turn = [...on.map((p) => p.x), ...s.balls.flatMap((q, i) => (!q.lost && map.balls![i]!.deck === id && Math.abs(q.y - plankY(was, q.x)) < 0.3 ? [q.x] : []))].reduce((n, x) => n + (x - was.px) / (b.w / 2), 0)
-    const aim = 0.5 + Math.min(0.5, Math.max(-0.5, turn * 0.5)), rate = 0.55 * C.DT
+    // Đang neo ở bến thì chỉ nghiêng nhẹ, để người lên sau không bị hất.
+    const sway = (go.at === 0 && on.length < s.players.length) || go.at === 1 ? 0.12 : 0.5, aim = 0.5 + Math.min(sway, Math.max(-sway, turn * 0.5)), rate = 0.55 * C.DT
     m.at = Math.abs(aim - m.at) <= rate ? aim : m.at + Math.sign(aim - m.at) * rate
-    if (on.length && live(s, id)) go.at = Math.min(1, go.at + (b.speed * Math.max(0.15, 1 - Math.abs(m.at - 0.5) * 2.2) * C.DT) / Math.abs(b.toX - b.x))
+    // Đủ cả đội trên bè thì mới rời bến.
+    if (on.length && (go.at > 0 || on.length === s.players.length) && live(s, id)) go.at = Math.min(1, go.at + (b.speed * Math.max(0.15, 1 - Math.abs(m.at - 0.5) * 2.2) * C.DT) / Math.abs(b.toX - b.x))
     const now = boatPlank(b, s, id)
     for (const [i, q] of s.balls.entries()) if (!q.lost && map.balls![i]!.deck === id && Math.abs(q.y - plankY(was, q.x)) < 0.3 && q.x > was.x && q.x < was.x + was.w) { q.x += now.x - was.x; q.y = plankY(now, q.x) }
     ride(w, s, was, now, (x) => x + now.x - was.x)
