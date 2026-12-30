@@ -314,7 +314,7 @@ function stuckIn(w: World, p: PlayerState, state: GameState, events: GameEvent[]
 /** Ngập đầu thì hết hơi dần. Nước không làm khó được nhân vật nước, và đứng sát bạn ấy cũng thở được. */
 function breathe(map: LevelMap, state: GameState, p: PlayerState): void {
   const head = p.y - C.BODY_H + 0.25, sea = surface(map, state, p.x, head)
-  const ok = sea === null || head < sea || p.role === 'water' || state.players.some((q) => q.role === 'water' && !q.dead && hypot(q.x - p.x, q.y - p.y) < C.AIR_SHARE) || all(map, 'vent').some(([, v]) => hypot(v.x - p.x, v.y - head) < 1.5)
+  const ok = sea === null || head < sea || p.role === 'water' || state.players.some((q) => q.role === 'water' && !q.dead && hypot(q.x - p.x, q.y - p.y) < C.AIR_SHARE) || all(map, 'vent').some(([, v]) => Math.abs(v.x - p.x) < 1.1 && v.y > head && v.y - head < 7)
   p.air = ok ? Math.min(C.AIR_TICKS, p.air + 10) : p.air - 1
 }
 

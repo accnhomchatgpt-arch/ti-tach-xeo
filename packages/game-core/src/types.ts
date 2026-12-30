@@ -77,7 +77,7 @@ export type Barrier =
   | { kind: 'warp'; x: number; y: number; to: { x: number; y: number }; tint?: number }
   /** Bể soda: bơi được, có tín hiệu thì dâng, mất tín hiệu thì rút; `from` là mực ban đầu (0 tới 1). Ngập đầu quá lâu thì hết hơi. */
   | { kind: 'tank'; x: number; y: number; w: number; h: number; from: number; speed: number }
-  /** Cột bong bóng: lấy lại hơi. */
+  /** Cột bong bóng cao bảy ô từ đáy: lấy lại hơi. */
   | { kind: 'vent'; x: number; y: number }
   /** Căn phòng biết đi: đất trong khung xoay một góc vuông mỗi bước (`turn`), hoặc trượt qua các chỗ `stops`. Luật `drive` ra lệnh. */
   | { kind: 'cabin'; x: number; y: number; w: number; h: number; drive: string; seconds: number; turn?: 1 | -1; stops?: { x: number; y: number }[] }

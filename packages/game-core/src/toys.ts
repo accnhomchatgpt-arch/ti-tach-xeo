@@ -84,7 +84,7 @@ export function anchorOf(map: LevelMap, s: GameState, grip: string): { x: number
   if (b?.kind === 'hook') return live(s, grip) ? b : null
   if (grip[0] !== '@') return null
   const q = s.players.find((p) => '@' + p.role === grip)
-  return q && !q.dead && q.grip ? { x: q.x, y: q.y, len: 4 } : null
+  return q && !q.dead && q.grip ? { x: q.x, y: q.y, len: 6 } : null
 }
 /** Móc gần nhất ở phía trên trong tầm quăng dây; bạn đang treo cũng bám được. */
 export function hookFor(map: LevelMap, s: GameState, p: PlayerState): string {
@@ -172,7 +172,7 @@ function stepBalls(w: World, s: GameState, events: GameEvent[]) {
       for (const m of w.movers) if (x > m.x && x < m.x + m.w && m.y >= a - 0.15 && m.y <= z + EPS && (top === null || m.y < top)) top = m.y
       return top
     }
-    const under = floor(b.x, b.y - 0.05, b.y + 0.06)
+    const under = floor(b.x, b.y - 0.05, b.y + 0.2)
     if (under !== null) {
       b.vx += slope * C.GRAVITY * 0.45 * C.DT
       for (const [id, q] of all(map, 'belt')) if (live(s, id) && Math.abs(b.y - q.y) < 0.05 && b.x > q.x && b.x < q.x + q.w) b.vx += Math.max(-12 * C.DT, Math.min(12 * C.DT, q.speed - b.vx))
@@ -195,7 +195,7 @@ function stepBalls(w: World, s: GameState, events: GameEvent[]) {
     b.x = nx
     b.vy = Math.min(C.MAX_FALL, b.vy + C.GRAVITY * C.DT)
     const ny = b.y + b.vy * C.DT, top = b.vy >= 0 ? floor(b.x, b.y, Math.max(ny, b.y + (under !== null ? 0.25 : 0))) : null
-    if (top !== null) { if (b.vy > 7) b.vy *= -0.25; else b.vy = 0; b.y = top } else b.y = ny
+    if (top !== null) { if (b.vy > 7 && !slope) b.vy *= -0.25; else b.vy = 0; b.y = top } else b.y = ny
     if (b.y - 2 * r > map.tiles.length || HAZARD[cell(w, Math.floor(b.x), Math.floor(b.y + 0.05))]) { b.lost = C.CRATE_RETURN_TICKS; return }
     for (const p of riders) w.carry(p, b.x - x0, b.y - y0)
     if (!spot.deadly) w.movers.push({ x: b.x - r * 0.6, y: b.y - 2 * r, w: r * 1.2, dy: b.y - y0 })
