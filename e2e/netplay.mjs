@@ -90,9 +90,13 @@ if (!only || only === 'fall') {
   const again = where(); await everyone(g.team, () => online.link && !online.link.halted && !online.room.pause)
   const after = await b.page.evaluate(() => JSON.stringify(online.link.sure.players.map((p) => [p.role, p.x, p.y])))
   check(stop === still && still === again && stop.endsWith(`,${after}]`), 'Rớt mạng rồi tải lại trang giữa lúc đang chơi: thế giới đứng yên chờ, đủ người thì chơi tiếp đúng chỗ, đúng thời gian')
-  await a.page.click('#pause-btn'); await a.page.waitForTimeout(300); await a.shot('n-menu'); await a.page.click('#vote-btn'); await b.wait(() => !document.querySelector('#toast').hidden && online.room.restart.length === 1)
-  await b.page.waitForFunction(() => !online.room.pause); await b.page.click('#pause-btn'); await b.page.click('#vote-btn'); await everyone(g.team, () => online.link.sure.resets === 2)
-  check(true, 'Đề nghị chơi lại màn: đủ hai người đồng ý thì làm lại')
+  await a.page.click('#pause-btn'); await a.page.waitForTimeout(300); await a.shot('n-menu'); await a.page.click('#again-btn')
+  await everyone(g.team, () => online.room.restart && !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent.includes('chơi lại màn')); await b.shot('n-again')
+  // Người kia cũng bấm trong lúc đếm ngược, rồi bấm thêm ngay sau khi vừa làm lại: vẫn chỉ một lần.
+  await b.page.evaluate(() => online.socket.emitWithAck('game:restart')); await everyone(g.team, () => online.link.sure.resets === 2 && !online.room.restart)
+  const late = await b.page.evaluate(() => online.socket.emitWithAck('game:restart')); await a.page.waitForTimeout(3500)
+  const fresh = await Promise.all(g.team.map((p) => p.page.evaluate(() => JSON.stringify([online.link.sure.resets, online.link.sure.gems, online.link.sure.levers, online.link.sure.players.map((q) => [q.role, q.x, q.y])]))))
+  check(late.error === 'just-reset' && sim.state.resets === 2 && fresh.every((f) => f === fresh[0]), 'Một người bấm chơi lại màn: cả đội thấy báo trước rồi cùng làm lại đúng một lần, dù có người bấm thêm')
   g3 = g
 }
 check(!errors.length, `Không có lỗi JavaScript ${errors.join('; ')}`)

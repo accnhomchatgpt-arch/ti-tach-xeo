@@ -48,8 +48,8 @@ export const TOYBOX1 = {
     ...tips(['Giữ nút cho quạt chạy, bạn đứng vào luồng gió là bay lên.', 'Quạt giữa vực thở theo nhịp: đang bay thì lướt sang quạt kế trước khi nó tắt.', 'Bật gió lớn cho quả cầu lăn đi phá hai bức tường nứt. Đừng đứng trước mặt nó!', 'Nhảy thuận gió thì qua được vực. Ngược gió thì nép sau tường mà chờ.']),
   },
   // Bập bênh: rơi càng cao, bạn đầu kia bay càng cao; thay nhau làm đạn.
-  catapult: {
-    id: 'catapult', name: 'Bập Bênh Khổng Lồ',
+  slingseat: {
+    id: 'slingseat', name: 'Bập Bênh Khổng Lồ',
     ...land(3, 2, (d) => {
       const see = (id: string, x: number, y: number, w: number, launch: number) => d.add(id, { kind: 'seesaw', x, y, w, drop: 2, launch, power: 3 })
       hall(d, 1, 31, 3, 33); d.spawn(33, 1.6, 2.6, 3.6); d.air(11, 33, 12, 2); see('see0', 11, 33, 12, 18); d.rock(5, 27, 4, 6); d.ladder(4, 27, 6); d.ladder(9, 27, 6); d.rock(26, 24, 6, 12); d.rock(3, 20, 6, 1); d.lever('u0', 4.4, 20); lift(d, 'e0', 24, 33, 2, [24, 24], 5); d.door('g0', 31, 24, 21)

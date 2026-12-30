@@ -36,9 +36,9 @@ export const TOYBOX1_SOLUTIONS: Record<string, Solve> = {
     for (const w of [...all].reverse()) s.go({ [w]: [35.6, 12] }).timed((t) => t.go({ [w]: [60 + Number(w) * 0.8, 12] }), 260); s.flag(1)
     s.go(three ? { 1: 'p2', 2: 'p3', 3: [61, 12] } : { 1: 'p3', 2: [62, 12] }).wait((q) => q.barriers.wall1! >= 1, 40).wait((q) => q.balls[0]!.lost > 0 || q.balls[0]!.x > 106 || q.balls[0]!.x < 80, 20)
     for (const w of all) s.go({ [w]: [60 + Number(w), 12] }); for (const w of [...all].reverse()) s.go({ [w]: [73.6, 8] }).go({ [w]: [100 + Number(w) * 0.8, 12] }); s.go({ 1: 'p4' }); for (const w of up) s.go({ [w]: [120 + Number(w) * 0.6, 12] }); s.go({ 2: 'p5' }).go({ 1: [120.4, 12] }).flag(2)
-    for (const w of all) s.go({ [w]: { x: 122 + Number(w), y: 32, near: 1.2 } }); for (const w of all) s.timed((t) => t.go({ [w]: [114.4, 32] })).timed((t) => t.go({ [w]: [105.4, 32] })).timed((t) => t.go({ [w]: [95.6, 32] })).go({ [w]: 'exit' }); s.exits()
+    for (const w of all) s.go({ [w]: { x: 122 + Number(w), y: 32, near: 1.2 } }); const calm = () => s.wait((q) => q.signals.blow!.on).wait((q) => !q.signals.blow!.on); for (const w of all) { calm(); s.go({ [w]: [114.4, 32] }); calm(); s.go({ [w]: [105.4, 32] }); calm(); s.go({ [w]: [95.6, 32] }).go({ [w]: 'exit' }) } s.exits()
   },
-  catapult: (s, three) => {
+  slingseat: (s, three) => {
     s.local = true; const all = who(s), fly = three ? ['2', '3'] : ['2']
     s.go(Object.fromEntries(fly.map((w, i) => [w, { x: 21.6 - i * 0.9, y: 35, near: 0.4, done: (_: unknown, p: { grounded: boolean; vx: number; x: number }) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - 21.6 + i * 0.9) < 0.4 }]))); s.go({ 1: [7.6, 27] }); launched(s, '1', 12.6, 31.4, fly, 9); alight(s, fly, 28, 24)
     s.go({ 1: { x: 12.4, y: 35, done: (_, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - 12.4) < 0.4 } }); launched(s, '2', 21.5, 31.4, ['1'], 12.5); s.go({ 1: { x: 6, y: 20, near: 2.5 } }).go({ 1: 'u0' }); s.go({ 1: [8, 27] })

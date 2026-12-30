@@ -16,7 +16,7 @@ export const TOYBOX3_SOLUTIONS: Record<string, Solve> = {
     for (const w of [...all].reverse()) { s.go({ [w]: [80.2, 29] }).wait((q) => q.balls[1]!.x < 83.2 && !q.signals.goR!.on, 30).go({ [w]: { x: 82.6, y: 28, done: (q, p) => p.grounded && p.y < 28.2 && Math.abs(p.x - q.balls[1]!.x) < 0.8 } }).wait((q) => q.balls[1]!.x > 98.5, 30).go({ [w]: [102.8 + Number(w) * 0.6, 31] }) } s.flag(1)
     s.go({ 1: [105.6, 31], 2: [105, 31] }).press({ 1: 'R', 2: 'R' }, (q) => q.barriers.w2! >= 1); void three; s.exits()
   },
-  flood: (s, three) => {
+  deluge: (s, three) => {
     s.local = true; const all = who(s), lead = all.find((w) => s.role(w) === 'water'), rest = all.filter((w) => w !== lead)
     for (const w of [...rest, ...(lead ? [lead] : [])]) { for (const [x, y] of [[23.5, 47], [30.5, 50.6], [39, 47], [46.5, 50.6]] as const) { s.go({ [w]: { x, y, done: (_, p) => Math.abs(p.x - x) < 0.8 && Math.abs(p.y - y) < 1.2 } }); if (w !== lead && y > 50) s.press({ [w]: 'D' }, () => s.at(w).air > 560) } s.go({ [w]: [62 + Number(w) * 0.8, 40] }) } s.flag(0)
     s.go({ 2: [84, 40], ...(three && { 3: [88, 40] }) }).go({ 1: 'v1' }).go({ 1: [76, 40] })

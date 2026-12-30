@@ -1,6 +1,12 @@
 import { levels, nextLevel, type LevelId } from '@trio/levels'
 import { CAMPAIGN, current, finish, isOpen, numberOf, tidy } from '@trio/levels/progress.ts'
 import { expect, it } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+
+it('không có hai màn trùng mã: màn sau sẽ lặng lẽ đè mất màn trước', () => {
+  const dir = new URL('../../levels/', import.meta.url), ids = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.includes('solutions') && !f.startsWith('.')).flatMap((f) => [...readFileSync(new URL(f, dir), 'utf8').matchAll(/\bid: '([a-z]+)', name: /g)].map((m) => m[1]!))
+  expect(ids.length).toBeGreaterThan(95); expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
+})
 
 it('thứ tự màn: liền nhau, không thiếu màn nào, Sân tập đứng ngoài', () => {
   expect(CAMPAIGN).toHaveLength(Object.keys(levels).length - 1); expect(CAMPAIGN[0]).toBe('temple'); expect(numberOf('temple')).toBe(1); expect(numberOf('training')).toBe(0)

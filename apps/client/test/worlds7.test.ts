@@ -1,2 +1,2 @@
 import { worldTests } from './worlds.ts'
-worldTests(6, 24)
+worldTests(6, 30)

@@ -4,8 +4,10 @@ import { together } from './rally-moves.ts'
 import type { Script } from './walker.ts'
 
 const line = (s: Script, x: number, y: number, gap = 0.8) => { for (const w of [...who(s)].reverse()) s.go({ [w]: [x + Number(w) * gap, y] }) }
-/** Giẫm nút một lần rồi bước ra, chờ các phòng dời xong. */
-const tap = (s: Script, w: string, plate: string, off: [number, number], cabin: string) => { const was = s.state.movers[cabin]!.wait; s.go({ [w]: plate }).go({ [w]: off }).wait((q) => q.movers[cabin]!.wait > was && q.movers[cabin]!.at === 0) }
+/** Giẫm nút rồi bước ra, chờ các phòng dời xong, tới khi phòng `cabin` đã dời `step` chỗ (tính trong một vòng bốn chỗ). */
+export const spinTo = (s: Script, w: string, plate: string, off: [number, number], cabin: string, step: number) => {
+  while (s.skip < 0 && s.state.movers[cabin]!.wait % 4 !== step) { const was = s.state.movers[cabin]!.wait; s.go({ [w]: plate }).go({ [w]: off }).wait((q) => q.movers[cabin]!.wait > was && q.movers[cabin]!.at === 0) }
+}
 
 export const TOYBOX4_SOLUTIONS: Record<string, Solve> = {
   shadow: (s, three) => {
@@ -34,8 +36,8 @@ export const TOYBOX4_SOLUTIONS: Record<string, Solve> = {
   },
   house: (s, three) => {
     s.local = true; const all = who(s), rest = all.slice(1); void three
-    tap(s, '1', 'k0', [4.8, 24], 'ra'); for (const w of rest) s.go({ [w]: [22 + Number(w), 24] }); for (let i = 0; i < 3; i++) tap(s, '1', 'k0', [4.8, 24], 'ra')
-    for (const w of rest) s.go({ [w]: [41 + Number(w), 16] }); tap(s, '2', 'k1', [47, 16], 'ra'); s.go({ 1: [24, 24] }); for (let i = 0; i < 3; i++) tap(s, '2', 'k1', [47, 16], 'ra'); s.go({ 1: [42, 16] }); line(s, 47, 16); s.flag(0)
+    spinTo(s, '1', 'k0', [4.8, 24], 'ra', 1); for (const w of rest) s.go({ [w]: [22 + Number(w), 24] }); spinTo(s, '1', 'k0', [4.8, 24], 'ra', 0)
+    for (const w of rest) s.go({ [w]: [41 + Number(w), 16] }); spinTo(s, '2', 'k1', [47, 16], 'ra', 1); s.go({ 1: [24, 24] }); spinTo(s, '2', 'k1', [47, 16], 'ra', 0); s.go({ 1: [42, 16] }); line(s, 47, 16); s.flag(0)
     for (const w of [...all].reverse()) { s.go({ [w]: [53, 16] }).wait((q) => q.movers.qa!.at === 0).timed((t) => t.go({ [w]: [56.4, 16] }), 300); const was = s.state.movers.qa!.wait; s.wait((q) => q.movers.qa!.wait > was && q.movers.qa!.at === 0, 20).go({ [w]: [82 + Number(w), 16] }) } s.flag(1)
     s.exits()
   },

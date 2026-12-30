@@ -2,10 +2,11 @@
 import { handAngle, moverPos, type Barrier, type GameState } from '@trio/game-core'
 import { who, type Solve } from './big-solutions.ts'
 import { board, toss } from './rally-moves.ts'
+import { spinTo } from './toybox4-solutions.ts'
 import type { Script } from './walker.ts'
 
-/** Giẫm nút hai lần, mỗi lần chờ phòng quay xong. */
-const twice = (s: Script, w: string, plate: string, off: [number, number], id: string) => { for (let i = 0; i < 2; i++) { const was = s.state.movers[id]!.wait; s.go({ [w]: plate }).go({ [w]: off }).wait((q) => q.movers[id]!.wait > was && q.movers[id]!.at === 0) } s.wait((q) => q.players.every((p) => p.grounded)) }
+/** Quay phòng tới bước `step`, rồi chờ mọi người đứng vững. */
+const turn = (s: Script, w: string, plate: string, off: [number, number], id: string, step: number) => { spinTo(s, w, plate, off, id, step); s.wait((q) => q.players.every((p) => p.grounded)) }
 /** Đứng trước cửa rồi bấm xuống. */
 const enter = (s: Script, w: string, id: string) => { if (s.skip >= 0) return; const b = s.map.barriers[id] as Extract<Barrier, { kind: 'warp' }>; s.go({ [w]: { x: b.x, y: b.y, near: 0.4 } }).press({ [w]: 'D' }, () => Math.abs(s.at(w).x - b.to.x) < 0.1 && Math.abs(s.at(w).y - b.to.y) < 0.1, 3).press({}, () => s.at(w).grounded) }
 /** Bước lên kim khi nó xuống thấp, đứng yên tới khi nó lên cao rồi sang `to`. */
@@ -18,14 +19,14 @@ const lifted = (s: Script, w: string, id: string, x: number, top: number, to: [n
 }
 
 export const TOYBOX5_SOLUTIONS: Record<string, Solve> = {
-  gears: (s, three) => {
+  turnhouse: (s, three) => {
     s.local = true; const all = who(s), rest = all.slice(1); void three
-    s.go(Object.fromEntries(rest.map((w) => [w, [15 + Number(w) * 1.2, 15]]))); twice(s, '1', 'k0', [4.4, 15], 'ga'); for (const w of [...rest].reverse()) s.go({ [w]: [28 + Number(w), 8] })
-    twice(s, '2', 'k1', [31, 8], 'ga'); s.go({ 1: [17, 15] }); twice(s, '2', 'k1', [31, 8], 'ga'); s.go({ 1: [29, 8] }); for (const w of [...all].reverse()) s.go({ [w]: [35.5 + Number(w), 15] }); s.flag(0)
-    for (const w of [...all].reverse()) s.go({ [w]: [41 + Number(w), 15] }); const n = three ? '3' : '2'; s.go({ [n]: { x: 46, y: 15, near: 0.3 } }).wait((q) => q.movers.gb!.wait === 1 && q.movers.gb!.at === 0); for (const w of [...all].reverse()) s.go({ [w]: [55 + Number(w), 33] }); s.flag(1)
-    s.go(Object.fromEntries(rest.map((w) => [w, [69 + Number(w) * 1.2, 33]]))); twice(s, '1', 'k3', [44.6, 33], 'gc'); for (const w of rest) s.go({ [w]: [81.2 + Number(w), 33] })
-    twice(s, '1', 'k3', [44.6, 33], 'gc'); for (const w of [...rest].reverse()) s.go({ [w]: [95 + Number(w), 33] });
-    s.go({ 1: [71, 33] }); twice(s, '2', 'k4', [103.6, 33], 'gc'); s.go({ 1: [83, 33] }); twice(s, '2', 'k4', [103.6, 33], 'gc'); s.go({ 1: [96.4, 33] })
+    s.go(Object.fromEntries(rest.map((w) => [w, [15 + Number(w) * 1.2, 15]]))); turn(s, '1', 'k0', [4.4, 15], 'ga', 2); for (const w of [...rest].reverse()) s.go({ [w]: [28 + Number(w), 8] })
+    turn(s, '2', 'k1', [31, 8], 'ga', 0); s.go({ 1: [17, 15] }); turn(s, '2', 'k1', [31, 8], 'ga', 2); s.go({ 1: [29, 8] }); for (const w of [...all].reverse()) s.go({ [w]: [35.5 + Number(w), 15] }); s.flag(0)
+    for (const w of [...all].reverse()) s.go({ [w]: [41 + Number(w), 15] }); const n = three ? '3' : '2'; while (s.skip < 0 && s.state.movers.gb!.wait % 2 === 0) { const was = s.state.movers.gb!.wait; s.go({ [n]: { x: 46, y: 15, near: 0.3 } }).wait((q) => q.movers.gb!.wait > was && q.movers.gb!.at === 0) } for (const w of [...all].reverse()) s.go({ [w]: [55 + Number(w), 33] }); s.flag(1)
+    s.go(Object.fromEntries(rest.map((w) => [w, [69 + Number(w) * 1.2, 33]]))); turn(s, '1', 'k3', [44.6, 33], 'gc', 2); for (const w of rest) s.go({ [w]: [81.2 + Number(w), 33] })
+    turn(s, '1', 'k3', [44.6, 33], 'gc', 0); for (const w of [...rest].reverse()) s.go({ [w]: [95 + Number(w), 33] });
+    s.go({ 1: [71, 33] }); turn(s, '2', 'k4', [103.6, 33], 'gc', 2); s.go({ 1: [83, 33] }); turn(s, '2', 'k4', [103.6, 33], 'gc', 0); s.go({ 1: [96.4, 33] })
     for (const w of [...all].reverse()) { s.go({ [w]: [99.6, 33] }); board(s, w, 'top', 5, (p) => p.y > 30 && p.x > 98); s.wait(() => s.at(w).x > 102 && s.at(w).y < 21, 20).go({ [w]: [110 + Number(w), 17] }) } s.exits()
   },
   fakedoor: (s, three) => {

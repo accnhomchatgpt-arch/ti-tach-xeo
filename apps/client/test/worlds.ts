@@ -8,7 +8,7 @@ import { settled, table } from './table.ts'
 
 const IDS = Object.keys(SKETCHES) as (keyof typeof SKETCHES)[]
 /** Màn có luật theo nguyên tố, và màn có dây (cửa của hai vai không được xa hơn dây), thì thử mọi cặp; các màn khác, cặp nào cũng như nhau. */
-const MIXED = new Set(['pioneer', 'shield', 'piggyback', 'ascent', 'tunnels', 'theater', 'smoke', 'thrones', 'shrine', 'bonds', 'avalanche', 'volcano', 'gorge', 'well', 'handhold', 'mine', 'leash', 'umbrella', 'clothesline', 'anchor', 'chaingang', 'reactor', 'spider', 'carnival'])
+const MIXED = new Set(['pioneer', 'shield', 'piggyback', 'ascent', 'tunnels', 'theater', 'smoke', 'thrones', 'shrine', 'bonds', 'avalanche', 'volcano', 'gorge', 'well', 'handhold', 'mine', 'leash', 'umbrella', 'clothesline', 'anchor', 'chaingang', 'reactor', 'spider', 'carnival', 'piggyrun', 'windmill', 'house', 'deluge', 'lifeline'])
 /** Chia các màn thành `of` phần để chạy song song. */
 export function worldTests(part: number, of: number) {
   IDS.forEach((id, i) => {

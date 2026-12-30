@@ -34,13 +34,13 @@ export const TOYBOX4 = {
     id: 'lifeline', name: 'Sợi Dây Sinh Tử', stack: true,
     ...land(4, 2, (d) => {
       const L = (x: number, y: number, w: number) => pier(d, x, y, w)
-      d.air(1, 3, 126, 33); L(1, 18, 11); d.spawn(18, 3, 5, 7); d.rock(12, 30, 4, 6); d.rock(14, 22, 2, 14); d.lever('k0', 15.2, 22); L(16, 18, 10); d.door('d0', 23, 18, 15); d.flag(20, 18)
+      d.air(1, 3, 126, 33); L(1, 18, 11); d.spawn(18, 3, 5, 7); d.rock(12, 30, 4, 6); d.rock(14, 21, 2, 15); d.lever('k0', 15.2, 21); d.ladder(13, 21, 9); L(16, 18, 10); d.door('d0', 23, 18, 15); d.flag(20, 18)
       d.add('gust', { kind: 'wind', x: 27, y: 3, w: 31, h: 20, vx: -9 }); L(24, 18, 5); for (const x of [32, 38, 44, 50]) L(x, 18, 3); L(56, 18, 9); d.flag(60, 18)
       L(65, 15, 5); L(70, 12, 5); L(75, 9, 6); d.flag(78, 9); d.crumble('c0', 82.5, 10, 2); L(86, 11, 5); d.crumble('c1', 92.5, 12, 2); L(96, 13, 5); d.crumble('c2', 102.5, 15, 2); L(106, 17, 5); L(111, 18, 16); d.exits(18, 119, 121.5, 124)
       d.gem('fire', [36.5, 15.6], [83.5, 8.4]); d.gem('water', [48.5, 15.6], [93.5, 10.4]); d.gem('acid', [54.4, 15.6], [103.5, 13.4]); d.gem('team', [13, 28.8], [73, 6.4])
     }),
     ...rules(() => [hold('d0', lever('k0')), blink('gust', 4, 1.6)], { rope: 7.5 }),
-    ...tips(['Bạn ghì chân ở miệng giếng, mình thả người xuống gạt cần rồi giữ nhảy để leo dây lên.', 'Gió giật thì ghì chân ngay, hết gió hãy nhảy. Lỡ có ai bị thổi bay thì ghì lại mà kéo.', 'Vách cao: đứng lên đầu nhau, người lên trước ghì dây cho người sau leo.', 'Ván mục chỉ chịu được chốc lát, qua lần lượt và giữ dây cho nhau.']),
+    ...tips(['Bạn ghì chân ở miệng giếng, mình thả người xuống gạt cần rồi giữ nhảy để leo dây lên.', 'Cả hai cùng rơi xuống giếng thì trèo thang, đứng lên đầu nhau mà ra. Gió giật thì ghì chân ngay, hết gió hãy nhảy. Lỡ có ai bị thổi bay thì ghì lại mà kéo.', 'Vách cao: đứng lên đầu nhau, người lên trước ghì dây cho người sau leo.', 'Ván mục chỉ chịu được chốc lát, qua lần lượt và giữ dây cho nhau.']),
   },
   // Cẩu nam châm: bạn lái, mình treo lủng lẳng; hút thùng sắt; nhả tay đúng lúc để ném nhau đi.
   magnet: {

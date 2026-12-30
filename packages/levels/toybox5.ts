@@ -14,8 +14,8 @@ const warp = (d: Paper, id: string, x: number, y: number, to: [number, number], 
 /** Màn 101 đến 104: bốn màn cuối của hộp đồ chơi. */
 export const TOYBOX5 = {
   // Cả căn phòng quay một góc vuông: tường thành sàn, trần thành cầu thang.
-  gears: {
-    id: 'gears', name: 'Cỗ Máy Xoay Chuyển',
+  turnhouse: {
+    id: 'turnhouse', name: 'Cỗ Máy Xoay Chuyển',
     ...land(4, 2, (d) => {
       hall(d, 1, 13, 9, 15); d.spawn(15, 5, 7, 9); d.plate('k0', 2.6, 15); drum(d, 14, 4); cog(d, 'ga', 14, 4, 'spinA', 1); hall(d, 26, 9, 4, 8); d.plate('k1', 33, 8); d.air(35, 4, 5, 11); d.ladder(35, 8, 7); d.flag(37, 15)
       d.air(41, 5, 10, 10); d.air(40, 12, 1, 3); d.air(51, 5, 1, 3); d.rock(43, 9, 2, 1); d.rock(47, 8, 2, 1); cog(d, 'gb', 40, 4, 'spinB', 1); d.plate('k2', 46, 15); d.air(48, 16, 3, 17)
@@ -31,10 +31,10 @@ export const TOYBOX5 = {
     id: 'fakedoor', name: 'Cánh Cửa Giả', stack: true, toss: true,
     ...land(4, 2, (d) => {
       hall(d, 1, 30, 5, 15); d.spawn(15, 4, 6, 8); const sign = ['A', 'B', 'C', 'D']; [13, 17, 21, 25].forEach((x, i) => { d.board('s' + i, x, 11.4, sign[i]); warp(d, 'a' + i, x, 15, i === 1 ? [52, 15] : [21, 33], i) })
-      d.rock(28, 12, 3, 3); hall(d, 31, 14, 8, 12); d.board('clue1', 43, 9.4, 'B'); hall(d, 1, 24, 28, 33); d.add('mud', { kind: 'goo', x: 9, y: 32, w: 4, h: 1 }); d.ladder(2, 15, 18)
+      d.rock(28, 12, 3, 3); hall(d, 31, 14, 8, 12); d.board('clue1', 43, 9.4, '★ = B'); hall(d, 1, 24, 28, 33); d.add('mud', { kind: 'goo', x: 9, y: 32, w: 4, h: 1 }); d.ladder(2, 15, 18)
       hall(d, 49, 30, 6, 15); d.flag(53, 15); [58, 63, 68].forEach((x, i) => { d.board('t' + i, x, 11.4, '?'); warp(d, 'b' + i, x, 15, [51, 15], i) }); hall(d, 79, 16, 11, 15); d.add('wall', { kind: 'veil', x: 79, y: 11, w: 4, h: 4 }); d.air(83, 6, 12, 9); d.flag(85, 15)
       warp(d, 'inP', 88, 15, [84, 33], 1); warp(d, 'inQ', 92, 15, [101, 33], 2); d.board('p', 88, 11.4, 'P'); d.board('q', 92, 11.4, 'Q')
-      hall(d, 81, 14, 27, 33); warp(d, 'outP', 82.4, 33, [86, 15], 1); ['1', '2', '3'].forEach((m, i) => { d.plate('m' + i, 86 + i * 2.6, 33); d.board('n' + i, 86 + i * 2.6, 30.4, m) }); d.board('clue2', 94, 30.4, '3')
+      hall(d, 81, 14, 27, 33); warp(d, 'outP', 82.4, 33, [86, 15], 1); ['1', '2', '3'].forEach((m, i) => { d.plate('m' + i, 86 + i * 2.6, 33); d.board('n' + i, 86 + i * 2.6, 30.4, m) }); d.board('clue2', 94, 28.4, '★ = 3')
       hall(d, 99, 27, 23, 33); warp(d, 'outQ', 101, 33, [86, 15], 2); [107, 114, 121].forEach((x, i) => { d.rock(x, 29, 3, 1); d.bridge('st' + i, x - 2, 31, 2); d.board('u' + i, x + 1.5, 25.4, String(i + 1)); warp(d, 'c' + i, x + 1.5, 29, i === 2 ? [101, 15] : [84.6, 15], i) })
       d.air(95, 11, 3, 4); d.door('mid', 96, 15, 4); hall(d, 98, 29, 6, 15); d.lever('u', 103, 15); d.air(106, 16, 11, 4); d.rock(110, 15, 3, 5); d.ladder(111, 15, 5); d.fake('f0', 106, 15, 4); d.fake('f1', 113, 15, 4); d.board('x0', 108, 11.6, '✓'); d.board('x1', 115, 11.6, '✓'); d.exits(15, 119, 121.5, 124)
       d.gem('fire', [4, 31.4], [115.5, 27.4]); d.gem('water', [36, 10.4], [81.5, 13.6]); d.gem('acid', [66, 8.4], [108.5, 27.4]); d.gem('team', [108, 18.6], [30, 10.4])

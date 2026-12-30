@@ -25,8 +25,8 @@ export const TOYBOX3 = {
     ...tips(['Hai người cùng đẩy thì cầu mới nhúc nhích. Đẩy tới dốc rồi để nó tự lo mấy bức tường nứt.', 'Cầu lăn xuống hố thì thành cái bệ để nhảy qua.', 'Bãi gai: nhảy lên nóc quả cầu cho băng chuyền chở qua.', 'Tường cuối: lùi cầu lại, cùng đẩy lấy đà thật nhanh.']),
   },
   // Lặn qua hang ngập, van nước dâng hai ngăn mở cửa cho nhau, đứng giữ bơm cho bạn nổi lên.
-  flood: {
-    id: 'flood', name: 'Lũ Tràn Trong Mê Cung',
+  deluge: {
+    id: 'deluge', name: 'Lũ Tràn Trong Mê Cung',
     ...land(3, 3, (d) => {
       hall(d, 1, 14, 33, 40); d.spawn(40, 3, 5, 7); d.air(13, 40, 48, 13); d.add('sea', { kind: 'tank', x: 13, y: 40, w: 48, h: 13, from: 1, speed: 1 }); hall(d, 13, 48, 36, 40); d.rock(18, 36, 35, 5)
       for (const [x, up] of [[18, 0], [26, 1], [34, 0], [42, 1], [50, 0]] as const) d.rock(x, up ? 45 : 41, 3, up ? 8 : 8); d.add('b0', { kind: 'vent', x: 30.5, y: 53 }); d.add('b1', { kind: 'vent', x: 46.5, y: 53 }); d.air(36, 41, 6, 12)
