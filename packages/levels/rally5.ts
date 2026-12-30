@@ -96,7 +96,7 @@ export const ROUND5 = {
   // Thời gian: xuống lõi bật chốt, khói dâng, chạy ngược lên hai tầng.
   meltdown: {
     id: 'meltdown', name: 'Chạy Trước Khi Nổ',
-    fog: { when: lever('heart'), from: 60, to: 17, speed: 0.55 },
+    fog: { when: lever('heart'), from: 68, to: 17, speed: 0.5 },
     ...land(3, 3, (d) => {
       hall(d, 1, 40, 3, 13); d.spawn(13, 4, 6, 8); d.board('b0', 11, 7, 'Xuống xem lõi nào'); block(d, 14, 13, 2, 2); d.air(20, 13, 5, 26); d.board('b1', 22.5, 7, '↓')
       hall(d, 1, 94, 39, 49); d.flag(16, 49); d.plate('h1', 8, 49); d.door('core', 5, 49, 10); d.plate('h2', 10.6, 49); d.lever('heart', 2.5, 49); d.door('way', 30, 49, 10); block(d, 38, 49, 2, 2); block(d, 46, 49, 2, 1); gulf(d, 54, 49, 6, 54); d.crumble('c0', 54, 49, 2); d.crumble('c1', 58, 49, 2)

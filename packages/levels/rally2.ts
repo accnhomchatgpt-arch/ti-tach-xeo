@@ -32,7 +32,7 @@ export const ROUND2 = {
       d.air(33, 13, 13, 9); d.add('floor', { kind: 'bridge', x: 33, y: 13, w: 13, h: 1, ready: true }); d.zone('k1', 34, 13, 1, 2); d.zone('k2', 39, 13, 1, 2); d.zone('k3', 44, 13, 1, 2); d.door('d1', 48, 13, 4)
       for (const [i, x] of [34.5, 39.5, 44.5].entries()) d.board(`n${i}`, x, 10.6, String(i + 1))
       hall(d, 1, 46, 22, 31); d.board('b3', 24, 26, 'Đã bảo rồi mà. Đi lại!'); d.flag(57, 13)
-      hall(d, 61, 33, 3, 13); d.board('b4', 81, 7, 'Lối ra →'); d.zone('bait', 88, 13, 5, 10); gate(d, 'slam', 86, 13, 10); d.board('b5', 74.5, 7, 'Đừng nhảy xuống đây!'); d.air(73, 13, 3, 9)
+      hall(d, 61, 33, 3, 13); d.board('b4', 82.5, 7, 'Lối ra →'); d.zone('bait', 88, 13, 5, 10); gate(d, 'slam', 86, 13, 10); d.board('b5', 74.5, 7, 'Đừng nhảy xuống đây!'); d.air(73, 13, 3, 9)
       hall(d, 66, 28, 22, 31); block(d, 80, 31, 3, 4); d.plate('hop', 81.5, 27); d.bridge('stair', 77, 29, 3); d.exits(31, 87, 89.5, 92)
       d.gem('fire', [39.5, 11.8], [91, 11.4]); d.gem('water', [30, 6.4], [70, 29.6]); d.gem('acid', [20, 6.4], [85, 29.6]); d.gem('team', [36, 29.6], [78.5, 24])
     }),
@@ -59,7 +59,7 @@ export const ROUND2 = {
     ...land(3, 1, (d) => {
       hall(d, 1, 94, 1, 14); d.spawn(14, 3, 5, 7); d.rock(16, 9, 2, 5); d.air(16, 10, 2, 4); d.door('hoop', 16, 14, 4); d.plate('in', 22, 14); d.board('b1', 17, 4, '+2 điểm')
       gulf(d, 29, 14, 17, 18); shuttle(d, 'net', 33, 9, 4, [41, 9], 3); d.rock(47, 8, 4, 6); d.plate('score', 49, 8); d.bridge('court', 29, 14, 17); d.air(47, 11, 4, 3); d.flag(56, 14)
-      block(d, 66, 14, 6, 5); d.plate('hoist', 69, 9); lift(d, 'jack', 63, 14, 2, [63, 9], 4); d.rock(76, 4, 5, 10); d.plate('last', 78.5, 4); d.ladder(81, 4, 10); d.bridge('ramp1', 72, 7, 2); d.bridge('ramp2', 74, 5, 2); d.exits(14, 87, 89.5, 92)
+      block(d, 66, 14, 6, 5); d.plate('hoist', 69, 9); lift(d, 'jack', 63, 14, 2, [63, 9], 4); d.rock(76, 4, 5, 10); d.plate('last', 78.5, 4); d.ladder(81, 4, 10); d.ladder(72, 9, 5); d.bridge('ramp1', 72, 7, 2); d.bridge('ramp2', 74, 5, 2); d.exits(14, 87, 89.5, 92)
       d.gem('fire', [17, 6], [75, 2.6]); d.gem('water', [40, 5.6], [69, 5.6]); d.gem('acid', [49, 5.4], [85, 12.6]); d.gem('team', [31, 8], [79, 1.9])
     }),
     ...rules(() => [hold('hoop', held('in')), hold('court', held('score')), hold('jack', held('hoist')), hold('ramp1', held('last')), hold('ramp2', held('last'))]),
@@ -69,7 +69,7 @@ export const ROUND2 = {
   umbrella: {
     id: 'umbrella', name: 'Cây Dù Biết Đi',
     ...land(3, 1, (d) => {
-      hall(d, 1, 94, 3, 13); d.spawn(13, 3, 5, 7); d.board('b', 9, 6, 'Che cho nhau!')
+      hall(d, 1, 94, 3, 13); d.spawn(13, 3, 5, 7); d.board('b', 5, 6, 'Che cho nhau!')
       rain(d, 'fire', 11, 3, 13); d.flag(30, 13); for (const i of [0, 1, 2]) d.beam(`rain.water.${i}`, 34 + i * 2, 3, 3, 10, 'down', 'water'); gulf(d, 43, 13, 12, 18); shuttle(d, 'raft', 43, 13, 5, [50, 13], 2.5); d.beam('rain.water.3', 40, 3, 16, 15, 'down', 'water'); d.flag(59, 13); d.ice(72, 13, 3); rain(d, 'acid', 62, 3, 13); d.flag(83, 13)
       d.exits(13, 88.5, 90.7, 92.9)
       d.gem('fire', [18, 10.6], [61, 10.6]); d.gem('water', [38, 11.8], [86, 10.6]); d.gem('acid', [66, 10.6], [24, 10.6]); d.gem('team', [48, 11.8], [80, 10.6])
@@ -108,10 +108,10 @@ export const ROUND2 = {
     ...land(3, 1, (d) => {
       hall(d, 1, 94, 2, 12); d.spawn(12, 3, 5, 7); d.crate(12, 12, { min: 11, max: 19.5 }); d.air(17, 12, 5, 3); pan(d, 'pan1', 'can', 17, 12, 5); d.air(27, 12, 4, 3); pan(d, 'pan2', 'can', 27, 12); block(d, 31, 12, 10, 4); d.plate('down', 37, 8); d.bridge('stair1', 24, 10, 2); d.bridge('stair2', 28, 9, 1); d.ladder(41, 8, 4)
       d.flag(47, 12)
-      d.crate(51, 12, { min: 50.5, max: 59.4 }); d.crate(54, 12, { min: 52, max: 60.7 }); d.air(58, 12, 5, 3); pan(d, 'pan3', 'can2', 58, 12, 5); d.air(69, 12, 5, 3); pan(d, 'pan4', 'can2', 69, 12, 5); block(d, 74, 12, 2, 2); d.plate('third', 78, 12); d.door('d2', 81, 12, 10); d.flag(84, 12); d.exits(12, 88.5, 90.7, 92.9)
+      d.crate(51, 12, { min: 50.5, max: 59.4 }); d.crate(66, 12, { min: 61.4, max: 66.5 }); for (const x of [22, 26, 57, 68]) d.ladder(x, 12, 3); d.air(58, 12, 5, 3); pan(d, 'pan3', 'can2', 58, 12, 5); d.air(69, 12, 5, 3); pan(d, 'pan4', 'can2', 69, 12, 5); block(d, 74, 12, 2, 2); d.plate('third', 78, 12); d.door('d2', 81, 12, 10); d.flag(84, 12); d.exits(12, 88.5, 90.7, 92.9)
       d.gem('fire', [33, 5.6], [60.5, 9.6]); d.gem('water', [19.5, 13.8], [71.5, 7]); d.gem('acid', [39, 5.6], [66, 9.8]); d.gem('team', [35, 3.8], [75, 8.4])
     }),
     ...rules((three) => [hold('stair1', held('down')), hold('stair2', held('down')), latch('d2', all({ balanced: 'can2' }, aboard('pan4', 2), ...(three ? [held('third')] : [])), 0.6)]),
-    ...tips(['Một bạn đứng đĩa phải. Bạn kia đẩy thùng lên đĩa trái rồi đứng lên luôn: bên nặng chìm, bên nhẹ nổi.', 'Lên tới bục thì giẫm nút cho bậc thang hiện ra.', 'Cửa cuối cần hai đĩa nặng bằng nhau. Thùng nặng bằng một người.'], ['Một bạn đứng đĩa phải, bên kia phải nặng hơn thì bạn mới nổi lên.', 'Lên tới bục thì giẫm nút cho bậc thang hiện ra.', 'Cửa cuối cần hai đĩa nặng bằng nhau, và bạn thứ ba giữ nút.']),
+    ...tips(['Một bạn đứng đĩa phải. Bạn kia đẩy thùng lên đĩa trái rồi đứng lên luôn: bên nặng chìm, bên nhẹ nổi.', 'Lên tới bục thì giẫm nút cho bậc thang hiện ra.', 'Cửa cuối cần cả hai bạn đứng đĩa phải, đĩa trái nặng bằng. Thùng nặng bằng một người.'], ['Một bạn đứng đĩa phải, bên kia phải nặng hơn thì bạn mới nổi lên.', 'Lên tới bục thì giẫm nút cho bậc thang hiện ra.', 'Cửa cuối cần hai đĩa nặng bằng nhau, và bạn thứ ba giữ nút.']),
   },
 } satisfies Record<string, Sketch>

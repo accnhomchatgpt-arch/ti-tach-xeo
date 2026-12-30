@@ -24,7 +24,7 @@ export const ROUND1 = {
     id: 'gifts', name: 'Quà Này Thật Không?', stack: true, toss: true,
     ...land(2, 2, (d) => {
       hall(d, 1, 61, 3, 13); d.spawn(13, 3, 5, 7); d.board('b1', 15.5, 7, 'Quà nè, lại đây!'); d.air(14, 14, 3, 8); d.fake('fk1', 14, 13, 3)
-      d.air(18, 22, 28, 9); d.air(14, 22, 4, 9); d.plate('under1', 29, 31); d.plate('under2', 34.5, 31); d.door('d1', 26, 13, 10)
+      d.air(18, 22, 28, 9); d.air(14, 22, 4, 9); d.plate('under1', 29, 31); d.plate('under2', 34.5, 31); d.door('d1', 26, 13, 10); d.ladder(20, 13, 18)
       d.plate('call', 36, 13); d.air(39, 13, 4, 9); d.spring('sp', 40, 31, 2, 20.5, 4); d.flag(47, 13)
       d.board('b2', 55, 7, 'Quà thật 100%'); d.air(52, 14, 8, 8); d.fake('fk2', 52, 13, 8)
       d.air(46, 22, 15, 9); d.board('b3', 53, 25, 'Hì hì'); block(d, 57, 31, 4, 5); d.plate('pop', 59.5, 26); d.door('d2', 45, 31, 9); d.plate('back1', 42, 31); d.plate('back2', 38, 31)
@@ -84,8 +84,8 @@ export const ROUND1 = {
       hall(d, 1, 94, 3, 13); d.spawnAt([3, 13], [5, 13], [7, 13]); gulf(d, 10, 13, 3, 18); block(d, 17, 13, 2, 2); gulf(d, 22, 13, 3, 18)
       d.air(35, 13, 4, 4); d.lever('lv', 37, 17); d.door('d1', 45, 13, 10); d.flag(49, 13)
       gulf(d, 54, 13, 17, 18); shuttle(d, 'raft', 54, 13, 5, [65, 13], 3); d.flag(75, 13)
-      d.air(80, 14, 3, 2); d.fake('fk', 80, 13, 3); d.board('b', 81.5, 7, 'Đường êm lắm'); d.exits(13, 87, 89.5, 92)
-      d.gem('fire', [18, 9.6], [81.5, 14.8]); d.gem('water', [11.5, 10.4], [62, 9.8]); d.gem('acid', [23.5, 10.4], [67, 9.8]); d.gem('team', [36, 15.8], [58, 9.8])
+      d.air(80, 14, 3, 1); d.fake('fk', 80, 13, 3); d.board('b', 81.5, 7, 'Đường êm lắm'); d.exits(13, 87, 89.5, 92)
+      d.gem('fire', [18, 9.6], [81.5, 13.9]); d.gem('water', [11.5, 10.4], [62, 9.8]); d.gem('acid', [23.5, 10.4], [67, 9.8]); d.gem('team', [36, 15.8], [58, 9.8])
     }),
     ...rules(() => [hold('rope', { all: [] }), latch('d1', lever('lv'))], { rope: 6 }),
     ...tips(['Cả đội buộc chung một dây. Bạn nhảy thì mình giữ "Ghì".', 'Cần gạt nằm dưới hố: một bạn xuống, bạn kia ghì rồi kéo lên (giữ nhảy để leo dây).', 'Lên phà phải đi cùng nhau, đừng để ai còn đứng trên bờ.']),

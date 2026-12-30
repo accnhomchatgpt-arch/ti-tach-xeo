@@ -16,7 +16,7 @@ export const drive = (s: Script, by: string[], plates: string[], id: string, at:
 export const ROUND2_SOLUTIONS: Record<string, Solve> = {
   glacier: (s, three) => {
     s.local = true; const L = three ? '3' : '2'
-    each(s, [12.3, 8], [17.5, 10], [27.2, 10], [32.5, 12], [41.2, 12], [46, 14], [53, 12], [55, 14])
+    each(s, [12.3, 8], [17.5, 10], [27.2, 10], [32.5, 12], [41.2, 12], [46, 14]); for (const w of who(s).reverse()) s.go({ [w]: { x: 53, y: 12, near: 0.8 } }).go({ [w]: { x: 55.6, y: 14, near: 0.8 } })
     s.go({ 1: 'low1', ...(three && { 2: 'low2' }) }); flyers(s, 'sp', [L], [68.6, 7]); s.go({ [L]: 'high' }); for (const w of who(s)) if (w !== L) { flyers(s, 'sp', [w], [73.5, 7]); s.go({ [w]: [75 + Number(w), 7] }) } s.go({ [L]: [77, 7] }).flag(0)
     for (const w of who(s)) { s.go({ [w]: [88.8, 10] }); drop(s, w, 91.5, 31) }
     each(s, [80.6, 31], [75, 31], [70.6, 31], [65, 31], [60.6, 31], [57, 31], [53, 31], [49, 31], [41.6, 31]); s.flag(1)
@@ -85,7 +85,7 @@ export const ROUND2_SOLUTIONS: Record<string, Solve> = {
     s.go({ 2: deck('pan2', 2, 0.8)(s) }).go({ 1: [11.2, 12] }); push(s, ['1'], 'R', (q) => q.crates[0]!.x > 19.4); s.go({ 1: deck('pan1', 0.8, 0.5)(s) }); s.wait((q) => q.movers.pan2!.at === 0).go({ 2: 'down' })
     for (const w of three ? ['1', '3'] : ['1']) s.go({ [w]: [22.6, 12] }).go({ [w]: [24.5, 10] }).go({ [w]: [28.5, 9] }).go({ [w]: [32, 8] }).go({ [w]: [44 + Number(w), 12] }); s.go({ 2: [47, 12] }).flag(0)
     const past = (w: string, n: number, x: number) => { const c = s.state.crates[n]!, x0 = c.x; s.go({ [w]: { x, y: 12, done: (q, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - x) < 0.35 && Math.abs(p.y - 12) < 0.05 && Math.abs(q.crates[n]!.x - x0) < 0.02 } }) }
-    past('1', 1, 52.6); s.go({ 2: [57, 12] }).go({ 2: [64, 12] }).go({ 2: deck('pan4', 2, 0.8)(s) }); push(s, ['1'], 'R', (q) => q.crates[2]!.x > 60.6); past('1', 1, 49.8); push(s, ['1'], 'R', (q) => q.crates[1]!.x > 58.6)
+    s.go({ 2: [55, 12] }).go({ 2: [64, 12] }).go({ 2: deck('pan4', 2, 0.8)(s) }); push(s, ['1'], 'R', (q) => q.crates[1]!.x > 58.6); s.go({ 1: [64, 12] }); past('1', 2, 67.4); push(s, ['1'], 'L', (q) => q.crates[2]!.x < 62.2)
     for (const w of who(s)) if (w !== '2') s.go({ [w]: [64, 12] }).go({ [w]: [w === '3' ? 78 : 75, w === '3' ? 12 : 10] }).go({ [w]: w === '3' ? 'third' : deck('pan4', 1.4 + Number(w), 0.6)(s) }); s.wait((q) => q.signals.d2!.on)
     for (const w of who(s)) s.go({ [w]: [82 + Number(w), 12] }); s.flag(1); s.exits()
   },

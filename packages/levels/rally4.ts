@@ -92,7 +92,7 @@ export const ROUND4 = {
   bomb: {
     id: 'bomb', name: 'Bom Hẹn Giờ',
     ...land(2, 2, (d) => {
-      hall(d, 1, 62, 3, 13); d.spawn(13, 16, 18, 20); d.door('out', 11, 13, 10); d.exits(13, 3, 5.5, 8); d.board('b0', 14, 7, 'Lối ra (chưa mở)'); block(d, 36, 13, 2, 2); block(d, 46, 13, 2, 1)
+      hall(d, 1, 62, 3, 13); d.spawn(13, 16, 18, 20); d.door('out', 11, 13, 10); d.exits(13, 3, 5.5, 8); d.board('b0', 5.5, 7, 'Lối ra (chưa mở)'); block(d, 36, 13, 2, 2); block(d, 46, 13, 2, 1)
       d.ladder(60, 13, 18); hall(d, 1, 62, 21, 31); gate(d, 'cap', 56, 31, 10); d.plate('k1', 50, 31); d.plate('k2', 47.6, 31); d.door('d1', 44, 31, 10); d.plate('k3', 40, 31); block(d, 34, 31, 2, 2)
       d.air(27, 13, 4, 8); trapdoor(d, 'lid', 27, 13, 4); d.board('b1', 10, 26, 'Đừng gạt cái này'); d.flag(8, 31); d.lever('fuse', 3, 31); d.air(14, 31, 4, 5); d.add('sink', { kind: 'bridge', x: 14, y: 31, w: 4, h: 1, fake: true, ready: true }); d.rock(20, 29, 2, 2); d.spring('up', 28, 31, 2, 19.5)
       d.rock(23, 12, 2, 1); d.beam('z0', 20, 3, 1, 10, 'down')
@@ -108,7 +108,7 @@ export const ROUND4 = {
       hall(d, 1, 62, 3, 13); d.spawn(13, 5, 7, 9); d.ladder(2, 13, 18); hall(d, 1, 62, 21, 31)
       // Mỗi chặng: ba nút, chỉ một nút đúng. Trên sai thì lọt sàn, dưới sai thì bị bật ngược.
       for (const [k, x] of [['p', 14], ['q', 38]] as const) for (let i = 0; i < 3; i++) { const u = x + i * 4; d.air(u, 14, 2, 7); trapdoor(d, `${k}t${i}`, u, 13, 2); d.zone(`${k}u${i}`, u, 13, 2, 1); d.board(`${k}m${i}`, u + 1, 10.4, String(i + 1)); d.plate(`${k}d${i}`, u + 1, 31); d.spring(`${k}s${i}`, u, 31, 2, 3, -7); d.board(`${k}n${i}`, u + 1, 28.4, String(i + 1)) }
-      d.board('see1', 9, 7, '?'); d.board('see2', 8, 25, '?'); d.door('u1', 27, 13, 10); d.door('l1', 27, 31, 10); d.board('see3', 31, 7, '?'); d.board('see4', 31, 25, '?'); d.door('u2', 52, 13, 10); d.door('l2', 52, 31, 10)
+      d.board('see1', 9, 7, '?'); d.board('see2', 8, 25, '?'); d.door('u1', 27, 13, 10); d.door('l1', 27, 31, 10); d.board('see3', 35.4, 7, '?'); d.board('see4', 35.4, 25, '?'); d.door('u2', 52, 13, 10); d.door('l2', 52, 31, 10)
       d.plate('end1', 57, 13); d.plate('end2', 55, 31); d.air(59, 13, 3, 8); d.door('cap', 59, 14, 1); d.exits(31, 57, 59, 61)
       d.gem('fire', [23.6, 7.6], [34, 28]); d.gem('water', [15, 27], [54.6, 9.6]); d.gem('acid', [47, 27], [35, 10]); d.gem('team', [24.6, 27.6], [11.6, 10])
     }),
