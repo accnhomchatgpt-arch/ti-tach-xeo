@@ -36,9 +36,9 @@ export class Sim {
     this.pending = []
   }
 
-  /** Cả đội đồng ý chơi lại từ đầu màn. Nhịp vẫn tăng để máy khách không lẫn với lượt cũ. */
+  /** Cả đội chơi lại từ đầu màn, kể cả khi đã qua cờ. Bản đồ đã khám phá thì vẫn nhớ. Nhịp vẫn tăng để máy khách không lẫn với lượt cũ. */
   restart() {
-    this.state = { ...createState(this.map, this.roles), tick: this.state.tick, resets: this.state.resets + 1 }
+    this.state = { ...createState(this.map, this.roles), tick: this.state.tick, resets: this.state.resets + 1, seen: this.state.seen }
     this.rest()
   }
 

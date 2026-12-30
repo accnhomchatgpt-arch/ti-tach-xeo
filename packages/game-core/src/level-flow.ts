@@ -1,5 +1,6 @@
-import { CHASE_RELIEF, DIED_TICKS, FLAG_REACH, FOG_RELIEF, RESETTING_TICKS } from './constants.ts'
+import { AIR_TICKS, CHASE_RELIEF, DIED_TICKS, FLAG_REACH, FOG_RELIEF, RESETTING_TICKS, SEEN_H } from './constants.ts'
 import { createPuzzle, evaluate } from './puzzle.ts'
+import { explore } from './toys.ts'
 import { simulate, type Inputs } from './step.ts'
 import type { GameEvent, GameState, LevelMap, LevelPhase, Role } from './types.ts'
 
@@ -15,10 +16,11 @@ export function createState(map: LevelMap, roles: readonly Role[]): GameState {
       if (!s) throw new Error('Thiếu vị trí xuất phát')
       return {
         role, x: s.x, y: s.y, vx: 0, vy: 0, facing: 1, grounded: true, climbing: false,
-        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, grip: '', flung: false, dead: false, atExit: false,
+        coyote: 0, jumpBuffer: 0, jumpHeld: false, rising: false, hang: 0, brace: false, grip: '', flung: false, dead: false, atExit: false, up: false, line: 0, air: AIR_TICKS, stuck: 0, cool: 0,
       }
     }),
     gems: map.gems.map(() => false),
+    balls: (map.balls ?? []).map((b) => ({ x: b.x, y: b.y, vx: b.vx ?? 0, vy: 0, lost: 0 })), seen: Array.from({ length: Math.ceil(map.tiles.length / SEEN_H) }, () => 0),
     ...createPuzzle(map), escape: -1, fog: null, flag: -1, saved: null, failed: null,
   }
 }
@@ -27,7 +29,7 @@ const mapValues = <A, B>(o: Record<string, A>, fn: (v: A) => B) => Object.fromEn
 export const cloneState = (s: GameState): GameState => ({
   ...s, players: s.players.map((p) => ({ ...p })), gems: [...s.gems],
   held: mapValues(s.held, (v) => [...v]), levers: { ...s.levers }, signals: mapValues(s.signals, (v) => ({ ...v })),
-  barriers: { ...s.barriers }, movers: mapValues(s.movers, (v) => ({ ...v })), crates: s.crates.map((c) => ({ ...c })),
+  barriers: { ...s.barriers }, movers: mapValues(s.movers, (v) => ({ ...v })), crates: s.crates.map((c) => ({ ...c })), balls: s.balls.map((b) => ({ ...b })), seen: [...s.seen],
 })
 
 /**
@@ -38,7 +40,7 @@ export const cloneState = (s: GameState): GameState => ({
 function resetLevel(map: LevelMap, state: GameState): void {
   const fresh = state.saved ? { ...cloneState(state.saved), saved: state.saved } : createState(map, state.players.map((p) => p.role))
   const held = state.players.map((p) => p.jumpHeld)
-  Object.assign(state, fresh, { tick: state.tick, resets: state.resets + 1 })
+  Object.assign(state, fresh, { tick: state.tick, resets: state.resets + 1, seen: state.seen })
   // Ai còn đang đè nút nhảy thì phải thả ra bấm lại, tránh tự nhảy ngay khi vào màn.
   state.players.forEach((p, i) => { p.jumpHeld = held[i]! })
 }
@@ -55,7 +57,7 @@ function raiseFlag(map: LevelMap, state: GameState, events: GameEvent[]): void {
   }
   const saved = cloneState(state)
   saved.saved = null
-  for (const p of saved.players) Object.assign(p, { vx: 0, vy: 0, jumpBuffer: 0, coyote: 0, brace: false, hang: 0, grip: '', flung: false })
+  for (const p of saved.players) Object.assign(p, { vx: 0, vy: 0, jumpBuffer: 0, coyote: 0, brace: false, hang: 0, grip: '', flung: false, line: 0, air: AIR_TICKS, stuck: 0 })
   state.saved = saved
   events.push({ type: 'flag', flag: n })
 }
@@ -82,6 +84,7 @@ export function step(map: LevelMap, state: GameState, inputs: Inputs, guess = fa
   if (state.phase === 'PLAYING') {
     state.time++
     // Cái chết luôn được xét trước chiến thắng: cùng một nhịp thì tính là thua.
+    if (state.time % 10 === 0) explore(state)
     if (simulate(map, state, inputs, events, guess)) { state.failed ??= 'death'; enter('PLAYER_DIED') }
     else if (!guess) {
       if (map.flags) raiseFlag(map, state, events)

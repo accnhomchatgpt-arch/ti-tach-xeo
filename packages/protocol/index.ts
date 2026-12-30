@@ -2,7 +2,7 @@ import { ROLES, type GameState, type Input, type Role } from '@trio/game-core'
 import type { LevelId } from '@trio/levels'
 
 /** Tăng khi đổi tin nhắn mạng. Bản game cũ sẽ được nhắc tải lại trang. */
-export const PROTOCOL = 7
+export const PROTOCOL = 8
 export const MAX_PLAYERS = 3
 export const NAME_LENGTH = 12
 /** Không có 0/O, 1/I/L để đọc cho nhau nghe không nhầm. */
@@ -49,14 +49,14 @@ export interface RoomView {
    * `waiting` rỗng nghĩa là đã đủ người, `left` là số ms đếm ngược trước khi chơi tiếp.
    */
   pause: { waiting: string[]; left: number; mine: boolean } | null
-  /** Những người đã đề nghị chơi lại màn. Đủ cả đội thì làm lại. */
-  restart: string[]
+  /** Có người vừa bấm chơi lại màn: `by` là tên, `left` là số ms trước khi cả đội trở về đầu màn. */
+  restart: { by: string; left: number } | null
   /** Mã những người đã bấm "Màn tiếp theo" ở màn kết quả. Đủ cả đội thì mới chuyển. */
   agree: string[]
 }
 
 export interface Progress { pass: string; done: LevelId[] }
-export type ErrorCode = 'full' | 'not-found' | 'in-use' | 'not-host' | 'too-few' | 'busy' | 'too-fast' | 'bad-request' | 'old-client' | 'server-full' | 'locked' | 'not-ready' | 'owner' | 'ask' | 'kicked'
+export type ErrorCode = 'full' | 'not-found' | 'in-use' | 'not-host' | 'too-few' | 'busy' | 'too-fast' | 'bad-request' | 'old-client' | 'server-full' | 'locked' | 'not-ready' | 'owner' | 'ask' | 'kicked' | 'just-reset'
 export type NoticeCode = 'timeout' | 'left' | 'load-failed' | 'stopped' | 'kicked'
 export type Reply<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode }
 /** Mã bí mật của ghế, chỉ chủ ghế có. Ai giữ mã này thì vào lại đúng nhân vật cũ. */
@@ -88,6 +88,7 @@ export interface ClientEvents {
   /** Đã tải xong màn. `hash` để chắc chắn mọi máy dùng cùng dữ liệu với server. */
   /** Nút bấm của các nhịp liên tiếp, nhịp cuối là `t`. Gửi kèm vài nhịp cũ phòng khi rơi mất. */
   'game:input': (q: { n: number; t: number; m: number[] }) => void
+  /** Một người bấm là đủ: server báo cả đội, đếm ngược rồi làm lại từ đầu màn. Lỗi `just-reset`: màn vừa mới làm lại. */
   'game:restart': (q: Record<string, never>, ack: Ack) => void
   /** Trạng thái trên máy này lệch với server: xin lại toàn bộ. */
   'game:resync': (q: Record<string, never>, ack: Ack) => void

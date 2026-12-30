@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
-import { cloneState, compileLevel, createState, DIED_TICKS, DT, NO_INPUT, POOL_SURFACE, RESETTING_TICKS, ROLES, ropeOn, ropePath, step, type GameEvent, type GameState, type Input, type LevelFile, type LevelMap, type Box, type PlayerState, type Role } from '@trio/game-core'
+import { BODY_H, cloneState, compileLevel, createState, DIED_TICKS, DT, NO_INPUT, POOL_SURFACE, RESETTING_TICKS, ROLES, ropeOn, ropePath, step, toysOf, type GameEvent, type GameState, type Input, type LevelFile, type LevelMap, type Box, type PlayerState, type Role } from '@trio/game-core'
 import { ANIMS, FEET, FRAME_H, FRAME_W, frameCanvas, type Anim } from './characters.ts'
+import { Rig } from './camera.ts'
 import { Machines, paintMachines } from './machines.ts'
 import type { Cue } from './sound.ts'
 import type { Netplay } from './netplay.ts'
@@ -18,6 +19,7 @@ export interface GameHooks {
   onState(state: GameState): void
   onEvent(event: GameEvent): void
   onReady(): void
+  onDraw(now: number): void
   onWin(state: GameState): void
   /** Tiếng động suy ra từ hình đang vẽ; `role` là người gây ra, nếu có. */
   onCue(cue: Cue, role?: Role): void
@@ -28,6 +30,8 @@ export interface GameHooks {
 interface Avatar { sprite: Phaser.GameObjects.Image; anim: Anim; time: number; frame: number; /** Còn đưa tay gạt cần trong chừng này giây. */ act: number; tag: Phaser.GameObjects.Text }
 interface Pool { x: number; y: number; w: number; kind: keyof typeof LIQUID }
 
+/** Những thứ có tiếng máy lúc bắt đầu và dừng. */
+const LIFTS = new Set(['mover', 'magnet', 'cabin'])
 /** Dây ngắn tới mức này thì vẽ thành hai cánh tay nắm nhau. */
 const HANDS = 4
 export class GameScene extends Phaser.Scene {
@@ -120,19 +124,25 @@ export class GameScene extends Phaser.Scene {
     this.setDisplay(this.displayW)
   }
 
+  /** Màn rộng hơn khung hình: camera phải đi theo, và có bản đồ. */
+  get large() { return !!this.map.areas }
+  private rig = new Rig()
+  private look = { x: 0, y: 0 }
+  private lastZoom = 0
+  /** Chân từng người đúng như đang vẽ, tính bằng ô. */
+  spots() { return this.state.players.map((p) => { const s = this.avatars.get(p.role)!.sprite; return { role: p.role, x: s.x / T, y: s.y / T + (p.up ? BODY_H : 0) } }) }
+
   private aim(dt: number) {
     const { w, h } = this.frame, cam = this.cameras.main
-    const W = this.map.tiles[0]!.length, H = this.map.tiles.length, over = this.overview
-    const zoom = over ? Math.min(w / W, h / H) * 0.98 : this.view === 'follow' ? Math.max(1, h / 11) : 1
+    const W = this.map.tiles[0]!.length, H = this.map.tiles.length, zoom = this.view === 'follow' ? Math.max(1, h / 11) : 1
     cam.setZoom(this.density * zoom)
-    const vw = (w * T) / zoom, vh = (h * T) / zoom, me = this.avatars.get(this.focus)!.sprite, area = over ? { x: 0, y: 0, w: W, h: H } : this.room(me.x / T, me.y / T)
-    // Khu nhỏ hơn khung nhìn thì đứng giữa khu; lớn hơn (đang phóng to) thì đi theo nhân vật trong khu.
-    const clamp = (v: number, half: number, from: number, size: number) => (size * T <= half * 2 ? (from + size / 2) * T : Math.min((from + size) * T - half, Math.max(from * T + half, v)))
-    const x = clamp(me.x, vw / 2, area.x, area.w), y = clamp(me.y - T, vh / 2, area.y, area.h), k = over !== this.wasOver || (zoom === 1 && !this.map.areas) || this.state.phase === 'LEVEL_RESETTING' ? 1 : 1 - Math.exp(-dt * 7)
-    this.wasOver = over
-    this.look.x += (x - this.look.x) * k; this.look.y += (y - this.look.y) * k
+    const vw = (w * T) / zoom, vh = (h * T) / zoom, i = Math.max(0, this.state.players.findIndex((p) => p.role === this.focus)), me = this.state.players[i]!, at = this.spots()[i]!
+    if (zoom !== this.lastZoom || this.state.phase === 'LEVEL_RESETTING') { this.lastZoom = zoom; this.rig.cut() }
+    this.rig.step(dt, { x: at.x, y: at.y - 1, steady: me.grounded || me.climbing || !!me.grip || !!me.hang }, { w: w / zoom, h: h / zoom }, { x: 0, y: 0, w: W, h: H })
+    this.look.x = this.rig.x * T; this.look.y = this.rig.y * T
     cam.centerOn(this.look.x, this.look.y)
     this.backdrop?.setPosition(this.look.x - vw / 2, this.look.y - vh / 2).setDisplaySize(vw, vh)
+    this.machines.toys.shadow(this.map, this.state, this.look.x - vw / 2, this.look.y - vh / 2, vw, vh, (n) => this.avatars.get(this.state.players[n]!.role)!.sprite)
     this.peek(vw, vh, zoom)
     // Mũi tên chỉ đồng đội đang ở ngoài khung nhìn
     for (const [role, a] of this.arrows) {
@@ -142,33 +152,11 @@ export class GameScene extends Phaser.Scene {
       if (a.visible) a.setPosition(this.look.x + Phaser.Math.Clamp(dx, -vw / 2 + 24, vw / 2 - 24), this.look.y + Phaser.Math.Clamp(dy, -vh / 2 + 24, vh / 2 - 24)).setRotation(Math.atan2(dy, dx))
     }
   }
-  /** Đang xem cả bản đồ. Chỉ màn có nhiều tầng rộng mới có nút này. */
-  overview = false
-  private wasOver: boolean | null = null
-  get canOverview() { return (this.map.areas?.length ?? 0) >= 6 }
-  private look = { x: 0, y: 0 }
-  private area = 0
-  /** Khu đang đứng. Phải ra hẳn ngoài mép nửa ô mới đổi khu, để camera không lắc qua lại ở ranh giới. */
-  private room(x: number, y: number): Box {
-    const all = this.map.areas
-    if (!all) return { x: 0, y: 0, w: this.frame.w, h: this.frame.h }
-    const inside = (a: Box, m: number) => x >= a.x - m && x < a.x + a.w + m && y - 0.7 >= a.y - m && y - 0.7 < a.y + a.h + m
-    const cur = all[this.area]
-    if (!cur || !inside(cur, 0.5)) { const n = all.findIndex((a) => inside(a, 0)); if (n >= 0) this.area = n }
-    return all[this.area] ?? all[0]!
-  }
   /** Ô nhỏ ở góc cho thấy đồng đội đang ở khu khác. */
   private lens = new Map<Role, Phaser.Cameras.Scene2D.Camera>()
   private rim!: Phaser.GameObjects.Graphics
   private peek(vw: number, vh: number, zoom: number) {
     this.rim.clear()
-    if (this.overview) {
-      for (const c of this.lens.values()) c.setVisible(false)
-      // Nhân vật nhỏ xíu khi thu cả bản đồ, nên mỗi người có thêm một chấm màu; mình thì có vòng trắng to hơn.
-      const u = this.scale.width / this.displayW / (this.density * zoom)
-      for (const p of this.state.players) { const s = this.avatars.get(p.role)!.sprite, mine = p.role === this.focus; this.rim.fillStyle(0x23315c, 0.9).fillCircle(s.x, s.y - T * 0.7, (mine ? 11 : 8.5) * u).fillStyle(0xffffff, 1).fillCircle(s.x, s.y - T * 0.7, (mine ? 9.5 : 7) * u).fillStyle(COLOR[p.role], 1).fillCircle(s.x, s.y - T * 0.7, (mine ? 6.5 : 5.5) * u) }
-      return
-    }
     if (!this.map.areas) return
     const used = { left: 0, right: 0 }, shown: { x: number; y: number }[] = [], px = this.scale.width, w = Math.round(px * 0.21), h = Math.round(w * 0.6), gap = Math.round(px * 0.012)
     for (const role of ROLES) {
@@ -178,7 +166,7 @@ export class GameScene extends Phaser.Scene {
       shown.push({ x: s.x, y: s.y })
       const side = s.x < this.look.x ? 'left' : 'right', row = used[side]++, x = side === 'left' ? gap : px - gap - w, y = gap + row * (h + gap * 1.5)
       const c = cam ?? this.cameras.add(x, y, w, h).setBackgroundColor('#cfeef6')
-      if (!cam) { this.lens.set(role, c); c.ignore([this.rim, this.marker, ...(this.backdrop ? [this.backdrop] : []), ...this.arrows.values()]) }
+      if (!cam) { this.lens.set(role, c); c.ignore([...(this.machines.toys.dark ? [this.machines.toys.dark] : []), this.rim, this.marker, ...(this.backdrop ? [this.backdrop] : []), ...this.arrows.values()]) }
       c.setVisible(true).setViewport(x, y, w, h).setZoom(w / (11 * T)).centerOn(s.x, s.y - T)
       const u = 1 / (this.density * zoom), b = 4 * (px / this.displayW)
       this.rim.fillStyle(COLOR[role], 1).fillRoundedRect(this.look.x - vw / 2 + (x - b) * u, this.look.y - vh / 2 + (y - b) * u, (w + b * 2) * u, (h + b * 2) * u, 5 * u)
@@ -197,10 +185,12 @@ export class GameScene extends Phaser.Scene {
     // Màn lớn chia đất thành nhiều tấm, không tấm nào quá cỡ ảnh mà điện thoại vẽ được.
     const tile = big ? { w: 34, h: 22, px: 48 } : { w: W, h: H, px: 64 }, parts: Box[] = []
     for (let y = 0; y < H; y += tile.h) for (let x = 0; x < W; x += tile.w) parts.push({ x, y, w: Math.min(tile.w, W - x), h: Math.min(tile.h, H - y) })
-    parts.forEach((p, n) => this.paint(`terrain${n}`, p.w, p.h, tile.px, (c) => { c.translate(-p.x, -p.y); drawTerrain(c, this.map, p) }))
+    // Đất của phòng biết đi do phòng tự vẽ.
+    const rooms = toysOf(this.map, 'cabin').map(([, b]) => b), land = rooms.length ? { ...this.map, tiles: this.map.tiles.map((r, y) => [...r].map((t, x) => (rooms.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) ? '.' : t)).join('')) } : this.map
+    parts.forEach((p, n) => this.paint(`terrain${n}`, p.w, p.h, tile.px, (c) => { c.translate(-p.x, -p.y); drawTerrain(c, land, p) }))
     if (!this.textures.exists('cast')) { this.makeSmallArt(); paintMachines((...a) => this.paint(...a)); this.makeCharacters() }
     const back = this.add.image(0, 0, 'back').setOrigin(0).setDisplaySize(VW * T, VH * T)
-    this.backdrop = big ? back : null; this.lens.clear(); this.area = 0; this.wasOver = null
+    this.backdrop = big ? back : null; this.lens.clear(); this.lastZoom = 0
     parts.forEach((p, n) => this.add.image(p.x * T, p.y * T, `terrain${n}`).setOrigin(0).setDisplaySize(p.w * T, p.h * T))
 
     for (const e of this.map.exits) {
@@ -248,7 +238,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   override update(_: number, deltaMs: number) {
-    if (this.paused) { this.acc = 0; this.aim(1); return }
+    if (this.paused) { this.acc = 0; this.aim(0); return }
     this.watchFps(deltaMs)
     if (this.link) {
       const v = this.link.frame(deltaMs, this.hooks.readMine)
@@ -295,7 +285,7 @@ export class GameScene extends Phaser.Scene {
         const color = this.machines.barrierColor(e.id)
         if (bar.kind === 'door') { this.spark(color, bar.x + 0.5, bar.y + bar.h, 8); this.burst.dust.emitParticleAt((bar.x + 0.5) * T, (bar.y + bar.h) * T, 8) }
         else if (bar.kind === 'mirror') this.spark(color, bar.x + 0.5, bar.y + 0.5, 8)
-        else if (bar.kind !== 'light' && bar.kind !== 'ring') for (let i = 0.5; i < bar.w; i++) this.spark(color, bar.x + i, bar.y + 0.1, 3)
+        else if ('w' in bar) for (let i = 0.5; i < bar.w; i++) this.spark(color, bar.x + i, bar.y + 0.1, 3)
       }
       return
     }
@@ -303,11 +293,15 @@ export class GameScene extends Phaser.Scene {
     if (!('x' in e)) return
     const x = e.x * T, y = e.y * T
     if (e.type === 'jump' || e.type === 'land') this.burst.dust.emitParticleAt(x, y, e.type === 'land' ? 9 : 5)
-    if (e.type === 'spring') { this.machines.bounce(this.map, e.x, e.y); this.burst.dust.emitParticleAt(x, y, 14); this.spark(0xff7ac0, e.x, e.y - 0.2, 10) }
+    if (e.type === 'spring') { this.machines.bounce(this.map, e.x, e.y); this.machines.toys.bounce(this.map, e.x, e.y); this.burst.dust.emitParticleAt(x, y, 14); this.spark(0xff7ac0, e.x, e.y - 0.2, 10) }
     if (e.type === 'toss') { this.burst.dust.emitParticleAt(x, y, 12); this.spark(0xffc93c, e.x, e.y, 10) }
     if (e.type === 'grip') this.spark(0xffc93c, e.x, e.y - 1.4, 6)
+    if (e.type === 'warp') { this.spark(0x9a5be8, e.x, e.y - 0.8, 18); this.spark(0xffffff, e.x, e.y - 0.8, 8) }
+    if (e.type === 'stuck' || e.type === 'free') this.spark(0xff8ad0, e.x, e.y - 0.3, 14)
+    if (e.type === 'bump') { this.spark(0xffc93c, e.x, e.y - 0.7, 14); this.burst.dust.emitParticleAt(x, y, 10) }
+    if (e.type === 'break') { this.spark(0xcfa38e, e.x, e.y, 36); this.burst.dust.emitParticleAt(x, y, 24); this.cameras.main.shake(260, 0.006) }
     if (e.type === 'gem') this.spark(COLOR[e.role], e.x, e.y, 16)
-    if (e.type === 'death') this.spark(e.cause === 'laser' || e.cause === 'fog' ? 0xb35de0 : COLOR[e.cause === 'fall' ? e.role : e.cause], e.x, e.y - 0.4, 28)
+    if (e.type === 'death') this.spark(e.cause === 'laser' || e.cause === 'fog' ? 0xb35de0 : e.cause === 'air' ? 0x7fe6ff : e.cause === 'ball' ? 0xc8203c : COLOR[e.cause === 'fall' ? e.role : e.cause], e.x, e.y - 0.4, 28)
   }
 
   private spark(color: number, x: number, y: number, n: number) {
@@ -316,6 +310,7 @@ export class GameScene extends Phaser.Scene {
 
   private animOf(p: PlayerState): Anim {
     if (p.dead) return 'death'
+    if (p.stuck > 0) return 'interact'
     if (this.state.phase === 'LEVEL_COMPLETE') return 'victory'
     if (p.climbing || p.hang || p.grip) return 'climb'
     if (!p.grounded) return p.vy < 0 ? 'jump' : 'fall'
@@ -340,10 +335,13 @@ export class GameScene extends Phaser.Scene {
       }
       // Không nội suy khi màn vừa reset, nếu không nhân vật sẽ trượt ngang màn hình.
       const t = Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 1 ? 1 : k
-      a.sprite.setFrame(`${p.role}-${anim}-${frame}`).setFlipX(p.facing < 0)
-        .setPosition((q.x + (p.x - q.x) * t) * T, (q.y + (p.y - q.y) * t) * T)
+      // Đi trên trần thì lộn ngược: chân bám vào trần.
+      a.sprite.setFrame(`${p.role}-${anim}-${frame}`).setFlipX(p.facing < 0).setFlipY(p.up).setOrigin(0.5, p.up ? 1 - FEET / FRAME_H : FEET / FRAME_H)
+        .setPosition((q.x + (p.x - q.x) * t) * T, (q.y + (p.y - q.y) * t - (p.up ? BODY_H : 0)) * T)
     })
     this.machines.draw(this.map, this.state, this.prev, k, now)
+    this.machines.toys.draw(this.map, this.state, this.prev, (a, b) => (Math.abs(a - b) > 0.3 ? b : a + (b - a) * k), now, this.state.players.map((p) => this.avatars.get(p.role)!.sprite))
+    this.hooks.onDraw(now)
     this.drawRope()
     this.label(now)
     this.listen(dt)
@@ -436,7 +434,7 @@ export class GameScene extends Phaser.Scene {
       if (this.crateMoving[i]! > 0 && c.vy === 0) this.hooks.onCue('push')
     })
     for (const [id, m] of Object.entries(s.movers)) {
-      const was = this.moverMoving.get(id), moving = Math.abs(m.at - q.movers[id]!.at) > 0.002 && m.at > 0 && m.at < 1
+      const was = this.moverMoving.get(id), moving = Math.abs(m.at - q.movers[id]!.at) > 0.002 && m.at > 0 && m.at < 1 && LIFTS.has(this.map.barriers[id]?.kind ?? '')
       if (was !== undefined && was !== moving) this.hooks.onCue('lift')
       this.moverMoving.set(id, moving)
     }

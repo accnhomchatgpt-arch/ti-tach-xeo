@@ -18,8 +18,8 @@ export const TIMES = {
   load: 30_000,
   /** Đếm ngược trước khi chơi tiếp, để không ai bị bất ngờ. */
   resume: 2_000,
-  /** Lời đề nghị chơi lại màn hết hiệu lực sau chừng này. */
-  vote: 20_000,
+  /** Báo trước chừng này rồi mới làm lại màn; làm lại xong thì chừng này sau mới được yêu cầu tiếp. */
+  redo: 2_500, calm: 5_000,
   /** Lời xin vào lại phòng chờ Trưởng phòng trả lời bao lâu; bị từ chối thì chừng này sau mới xin tiếp được. */
   ask: 60_000,
   emptyRoom: 300_000,
@@ -37,7 +37,7 @@ interface Member { id: string; key: string; name: string; conn: string | null; a
 /** Người bị mời ra: dấu của ghế, của trình duyệt và của địa chỉ mạng. */
 interface Ban { k: string; w: string; i: string }
 interface Ask { id: string; conn: string; name: string; pass: string | undefined; from: From; w: string; ban: Ban; at: number }
-interface Room { bans: Ban[]; asks: Ask[]; /** Máy đã được Trưởng phòng cho vào dù chung mạng với người bị mời ra. */ trusted: Set<string>; /** Bị từ chối tới lúc nào, theo trình duyệt hoặc theo cả lệnh chặn. */ denied: Map<string, number>; strikes: Map<string, number>; code: string; members: Member[]; levelId: LevelId; count: number; used: Partial<Record<Role, number>>; match: Match | null; loadLeft: number; host: string; sim: Sim | null; running: boolean; hold: number; votes: Set<string>; voteLeft: number; agree: Set<string> }
+interface Room { bans: Ban[]; asks: Ask[]; /** Máy đã được Trưởng phòng cho vào dù chung mạng với người bị mời ra. */ trusted: Set<string>; /** Bị từ chối tới lúc nào, theo trình duyệt hoặc theo cả lệnh chặn. */ denied: Map<string, number>; strikes: Map<string, number>; code: string; members: Member[]; levelId: LevelId; count: number; used: Partial<Record<Role, number>>; match: Match | null; loadLeft: number; host: string; sim: Sim | null; running: boolean; hold: number; redo: { by: string; left: number } | null; calm: number; agree: Set<string> }
 interface Save { v: 1; at: number; code: string; levelId: LevelId; count: number; used: Room['used']; match: Match | null; bans?: Ban[]; members: Pick<Member, 'id' | 'key' | 'name' | 'history' | 'done'>[] }
 
 export class Refused extends Error { code: ErrorCode; constructor(code: ErrorCode) { super(code); this.code = code } }
@@ -56,7 +56,7 @@ const cleanName = (name: string) => [...name.normalize('NFC').replace(/[\p{C}\s]
 const fresh = () => ({ trusted: new Set<string>(), denied: new Map<string, number>(), strikes: new Map<string, number>() })
 const seatMark = (key: string) => key.slice(0, 12)
 
-const idle = () => ({ sim: null, running: false, hold: 0, votes: new Set<string>(), voteLeft: 0, agree: new Set<string>() })
+const idle = () => ({ sim: null, running: false, hold: 0, redo: null as { by: string; left: number } | null, calm: 0, agree: new Set<string>() })
 
 /** Mọi phòng chơi. Không biết gì về mạng: `conn` chỉ là một chuỗi, `send` là cách gửi tới nó. */
 export class Hub {
@@ -352,16 +352,22 @@ export class Hub {
     if (room.sim && room.match?.roles[me.id]) this.sync(room, me)
   }
 
-  /** Làm lại màn khi cả đội cùng đồng ý. */
+  /** Một người bấm là cả đội làm lại từ đầu màn, sau một lời báo ngắn. Bấm thêm trong lúc đếm thì không có gì mới; vừa làm lại xong thì từ chối. */
   restart(conn: string) {
     const { room, me } = this.at(conn)
     if (room.match?.phase !== 'playing' || !room.match.roles[me.id]) return
-    room.votes.add(me.id); room.voteLeft = TIMES.vote
-    if (this.team(room).every((m) => room.votes.has(m.id))) {
-      room.votes.clear(); room.sim!.restart()
-      this.push(room)
-      for (const m of this.team(room)) this.sync(room, m)
-    } else this.push(room)
+    if (room.redo || room.sim!.state.phase === 'LEVEL_COMPLETE') return
+    if (this.now() < room.calm) refuse('just-reset')
+    room.redo = { by: me.name, left: TIMES.redo }
+    this.push(room)
+  }
+  /** Đếm xong: thắng trước đó thì thôi, còn không thì mọi máy nhận cùng một trạng thái mới. */
+  private redo(room: Room) {
+    const won = room.match?.phase !== 'playing' || room.sim!.state.phase === 'LEVEL_COMPLETE'
+    room.redo = null
+    if (!won) { room.calm = this.now() + TIMES.calm; room.sim!.restart() }
+    this.push(room)
+    if (!won) for (const m of this.team(room)) this.sync(room, m)
   }
 
   /** Tiến mọi ván đang chạy một nhịp (gọi 60 lần mỗi giây). */
@@ -422,7 +428,7 @@ export class Hub {
       }
       let changed = false
       for (const a of room.asks.filter((a) => now - a.at >= TIMES.ask)) { this.turnAway(room, a); changed = true }
-      if (room.votes.size && (room.voteLeft -= dt) <= 0) { room.votes.clear(); this.push(room) }
+      if (room.redo && (room.redo.left -= dt) <= 0) this.redo(room)
       if (room.match && room.match.phase !== 'results') {
         const gone = this.team(room).filter((m) => m.goneAt !== null)
         const late = gone.find((m) => now - m.goneAt! >= TIMES.pause) ?? (room.match.phase === 'playing' ? this.team(room).find((m) => m.ready !== room.match!.n && now >= m.readyBy) : undefined)
@@ -451,7 +457,7 @@ export class Hub {
       players: room.members.map((m) => ({ id: m.id, name: m.name, present: m.goneAt === null, done: m.done.length, ready: m.set || m === host, guest: !this.open(m.done, room.match?.levelId ?? room.levelId) })), asks: me === host ? room.asks.map(({ id, name }) => ({ id, name })) : [], done, open: (Object.keys(levels) as LevelId[]).filter((id) => this.open(done, id)),
       pause: gone.length ? { waiting: gone.map((m) => m.name), left: Math.max(0, Math.min(...gone.map((m) => (m.goneAt === null ? m.readyBy : m.goneAt + TIMES.pause))) - now), mine: gone.includes(me) }
         : waits ? { waiting: [], left: Math.max(0, room.hold), mine: false } : null,
-      restart: room.members.filter((m) => room.votes.has(m.id)).map((m) => m.name), agree: [...room.agree],
+      restart: room.redo && { by: room.redo.by, left: Math.max(0, room.redo.left) }, agree: [...room.agree],
     }
   }
 

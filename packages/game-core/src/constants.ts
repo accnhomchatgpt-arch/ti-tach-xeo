@@ -84,3 +84,38 @@ export const CHASE_RELIEF = 18
 export const FLAG_REACH = 3
 /** Cờ sáng thì khói lùi xuống dưới cờ ít nhất chừng này ô. */
 export const FOG_RELIEF = 9
+
+// ---------- Đồ chơi vật lý (toys.ts) ----------
+/** Gió và băng chuyền kéo người theo với gia tốc này khi đang bay theo đà. */
+export const DRIFT_ACCEL = 20
+export const LIFT_ACCEL = 45
+/** Bơi: tốc độ ngang, lên, xuống, và lúc phóng lên khỏi mặt nước. */
+export const SWIM_SPEED = 3.8
+export const SWIM_UP = 4
+export const SWIM_LEAP = 12.5
+/** Nhịn được chừng này nhịp; lấy lại hơi nhanh gấp mười. */
+export const AIR_TICKS = 600
+export const AIR_SHARE = 1.6
+/** Đu móc. */
+export const HOOK_GRAVITY = 0.7
+export const HOOK_SPEED = 13
+export const HOOK_LEAP = 6
+/** Dính keo: tự giãy ra sau chừng này nhịp; thoát rồi thì chừng này nhịp không dính lại. */
+export const STUCK_TICKS = 420
+export const FREE_TICKS = 90
+export const FREE_REACH = 1.35
+/** Nam châm kéo nhanh tới mức này. */
+export const MAGNET_PULL = 9
+/** Quả cầu: gia tốc mỗi người đẩy, tốc độ tối đa khi bị đẩy, và tốc độ đủ để húc văng người. */
+export const BALL_PUSH = 9
+export const BALL_SPEED = 4.5
+export const BALL_KNOCK = 5
+/** Trượt trên bè nghiêng: tốc độ trên mỗi đơn vị dốc. */
+export const DECK_SLIDE = 7
+/** Kim đồng hồ dốc hơn mức này thì không đứng được. */
+export const HAND_STEEP = 1.15
+/** Phần đầu của mỗi bước là lúc phòng đang chuyển động, phần còn lại đứng yên. */
+export const CABIN_MOVE = 0.6
+/** Bản đồ nhớ vùng đã qua theo từng mảng rộng, cao chừng này ô. */
+export const SEEN_W = 8
+export const SEEN_H = 6

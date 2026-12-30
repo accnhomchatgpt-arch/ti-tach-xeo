@@ -22,9 +22,13 @@
   <p id="clock" aria-label="Thời gian">0:00</p>
   </div>
   <div id="chips"></div>
-  <button id="map-btn" aria-pressed="false" title="Xem cả bản đồ (phím M)" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span>Bản đồ</span></button>
+  <button id="map-btn" aria-pressed="false" title="Mở bản đồ lớn (phím M); phím N ẩn hiện bản đồ nhỏ" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg><span>Bản đồ</span></button>
 </header>
-<div id="stage"><p id="loading">Đang tải…</p></div>
+<div id="stage"><p id="loading">Đang tải…</p>
+  <button id="mini" aria-label="Mở bản đồ lớn" hidden><canvas></canvas></button>
+  <section id="bigmap" aria-label="Bản đồ" hidden><canvas></canvas>
+    <div class="tools"><button id="map-close" class="main" aria-label="Đóng bản đồ">Đóng</button><button id="map-in" aria-label="Phóng to bản đồ">+</button><button id="map-out" aria-label="Thu nhỏ bản đồ">−</button><button id="map-mini"></button></div>
+  </section></div>
 <div id="controls" hidden>
   <div id="dir-zone" class="zone"></div>
   <div id="jump-zone" class="zone"></div>
@@ -78,7 +82,7 @@
 <ul id="asks" role="alert" hidden></ul>
 <section id="confirm" class="sheet" role="alertdialog" aria-labelledby="confirm-title" hidden>
   <h2 id="confirm-title"></h2>
-  <p>Người này sẽ về trang chủ, và chỉ vào lại được khi bạn đồng ý.</p>
+  <p id="confirm-text"></p>
   <div class="links"><button id="confirm-no">Thôi</button><button id="confirm-yes" class="danger">Mời ra</button></div>
 </section>
 <section id="match" class="sheet" hidden>
@@ -118,7 +122,7 @@
   <div class="actions">
       <button id="resume-btn" class="main">Tiếp tục</button>
       <button id="restart-btn">Chơi lại màn</button>
-      <button id="vote-btn" hidden>Đề nghị chơi lại màn</button>
+      <button id="again-btn" hidden>Chơi lại màn cho cả đội</button>
       <button id="hint-btn">Xem gợi ý</button>
       <button id="set-btn">Cài đặt</button>
       <button id="full-btn">Toàn màn hình</button>
@@ -128,6 +132,7 @@
       <button id="match-leave" hidden>Rời phòng</button>
   </div>
   <div id="options"></div>
+  <ul id="crew" aria-label="Thành viên trong phòng" hidden></ul>
   <p id="ios-tip" hidden>Trên iPhone: bấm Chia sẻ, rồi “Thêm vào MH chính” để chơi toàn màn hình.</p>
 </section>
 <section id="levels" class="sheet" hidden>

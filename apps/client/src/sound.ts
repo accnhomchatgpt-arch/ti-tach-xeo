@@ -51,6 +51,12 @@ export class Synth {
       }
       case 'spring': this.tone(180, 900, 0.32, 'triangle', 0.24 * vol); this.tone(360, 1500, 0.24, 'sine', 0.12 * vol, 0.04); for (let i = 0; i < 4; i++) this.tone(700 - i * 90, 560 - i * 80, 0.05, 'sine', 0.08 * vol, 0.2 + i * 0.06); break
       case 'toss': this.hiss(400, 2400, 0.22, 0.22 * vol); this.tone(260, 1040, 0.26, 'triangle', 0.2 * vol); break
+      case 'warp': this.tone(300, 1400, 0.3, 'sine', 0.2 * vol); this.tone(1400, 500, 0.3, 'triangle', 0.1 * vol, 0.12); break
+      case 'stuck': this.hiss(500, 200, 0.25, 0.25 * vol); this.tone(300, 120, 0.25, 'triangle', 0.18 * vol); break
+      case 'free': this.tone(400, 1100, 0.14, 'triangle', 0.2 * vol); break
+      case 'bump': this.tone(160, 60, 0.18, 'square', 0.12 * vol); this.hiss(900, 300, 0.1, 0.2 * vol); break
+      case 'break': this.hiss(900, 120, 0.6, 0.45); this.tone(110, 40, 0.4, 'square', 0.14); break
+      case 'turn': this.tone(70, 130, 0.6, 'triangle', 0.22); this.hiss(300, 600, 0.6, 0.12); break
       case 'grip': this.tone(1300, 1500, 0.06, 'triangle', 0.14 * vol); this.hiss(2600, 1800, 0.05, 0.14 * vol); break
       case 'land': this.tone(130, 70, 0.09, 'sine', 0.2 * vol); this.hiss(700, 300, 0.05, 0.12 * vol); break
       case 'gem': { // nhặt liên tiếp thì tiếng cao dần

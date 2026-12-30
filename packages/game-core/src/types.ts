@@ -34,9 +34,9 @@ export interface Signal { id: string; mode: 'hold' | 'latch' | 'timer' | 'pulse'
  * eye: mắt thần, coi như "được giữ" khi có ánh sáng chiếu vào ô của nó.
  * zone: vùng vô hình rộng `w`, cao `h` (góc trên trái ở x, y), có người bước vào là biết.
  */
-export interface Sensor { kind: 'plate' | 'lever' | 'eye' | 'zone'; x: number; y: number; w?: number; h?: number; flip?: boolean; zone?: string; /** Hộp cũng đè được nút. */ crates?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
+export interface Sensor { kind: 'plate' | 'lever' | 'eye' | 'zone'; x: number; y: number; w?: number; h?: number; flip?: boolean; zone?: string; /** Hộp và quả cầu cũng đè được nút. */ crates?: boolean; /** Nút gắn dưới trần (mặt trần ở `y`), cho người đang đi ngược. */ up?: boolean; /** Chữ hiện trên nút, ví dụ thứ tự phải nhấn. */ mark?: string }
 export type Barrier =
-  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number; /** Lúc vào màn đã mở (cửa) hoặc đã có (cầu) sẵn. */ ready?: boolean; /** Cầu có sẵn, giẫm vào thì một lát sau biến mất rồi hiện lại. */ crumble?: boolean; /** Trông như đất thật nhưng giẫm vào là sập gần như ngay (hoặc sập khi luật cùng tên tắt). */ fake?: boolean }
+  | { kind: 'door' | 'bridge'; x: number; y: number; w: number; h: number; /** Lúc vào màn đã mở (cửa) hoặc đã có (cầu) sẵn. */ ready?: boolean; /** Cầu có sẵn, giẫm vào thì một lát sau biến mất rồi hiện lại. */ crumble?: boolean; /** Trông như đất thật nhưng giẫm vào là sập gần như ngay (hoặc sập khi luật cùng tên tắt). */ fake?: boolean; /** Với `crumble`: chỉ sập khi đông hơn chừng này người. */ bear?: number; /** Cầu chỉ có thật khi được đèn soi tới (light), hoặc chỉ có khi tối (dark). */ lit?: 'light' | 'dark'; /** Tường nứt: quả cầu lao vào nhanh hơn mức này thì vỡ. */ crack?: number }
   /** Bệ bật trên mặt đất: chạm vào là bay lên `up` ô, và bay ngang `side` ô mỗi giây. Có luật cùng tên thì chỉ bật khi luật đúng. */
   | { kind: 'spring'; x: number; y: number; w: number; up: number; side?: number }
   /** Mặt đất đóng băng: khó chạy đà, khó dừng. */
@@ -52,13 +52,47 @@ export type Barrier =
   /** Gương trong ô (x, y), nghiêng theo `at`; có tín hiệu cùng tên thì xoay sang hướng kia. `idle`: chưa có tín hiệu thì ánh sáng đi thẳng qua. */
   | { kind: 'mirror'; x: number; y: number; at: '/' | '\\'; idle?: boolean }
   /** Cầu bập bênh quanh trụ giữa; mỗi đầu lên xuống tối đa `drop` ô. Có tín hiệu cùng tên thì cầu bị khóa ngang. */
-  | { kind: 'seesaw'; x: number; y: number; w: number; drop: number; /** Có người nhảy xuống một đầu thì bắn người đứng đầu kia lên chừng này ô. */ launch?: number }
+  | { kind: 'seesaw'; x: number; y: number; w: number; drop: number; /** Có người nhảy xuống một đầu thì bắn người đứng đầu kia lên chừng này ô. */ launch?: number; /** Nhảy xuống từ càng cao thì bắn càng cao: số lần độ cao rơi, tối đa `launch`. */ power?: number }
   /**
    * Tia bắn từ mép vùng theo hướng `dir`, tới khi gặp đất, cửa đóng, hộp hoặc nhân vật cùng nguyên tố (người đó chắn cho bạn đứng sau).
    * Không có `element` thì nguy hiểm với mọi người. Tia luôn bật; có tín hiệu cùng tên thì tắt.
    */
-  | { kind: 'beam'; x: number; y: number; w: number; h: number; dir: 'left' | 'right' | 'down'; element?: Role }
+  | { kind: 'beam'; x: number; y: number; w: number; h: number; dir: 'left' | 'right' | 'down'; element?: Role; /** Vẽ thành máy ép. */ look?: 'press' }
+  // ---------- Cơ chế vật lý của các màn 85 trở đi (toys.ts). Thứ nào có luật cùng tên thì chỉ chạy khi luật đúng. ----------
+  /** Vùng trọng lực ngược: ai ở trong thì rơi lên trần và đi trên trần. */
+  | { kind: 'gravity'; x: number; y: number; w: number; h: number }
+  /** Luồng gió: `vx` là tốc độ bị thổi ngang; `vy` là tốc độ nâng (âm là lên), có thì thay cho trọng lực. */
+  | { kind: 'wind'; x: number; y: number; w: number; h: number; vx?: number; vy?: number }
+  /** Băng chuyền trên mặt đất `y`. */
+  | { kind: 'belt'; x: number; y: number; w: number; speed: number }
+  /** Bạt nhún: rơi càng cao nảy càng cao, giữ nhảy thì nảy thêm; bạn đang đứng trên bạt bị bật theo. Cao nhất `max` ô. */
+  | { kind: 'tramp'; x: number; y: number; w: number; max: number }
+  /** Nam châm cẩu: đang bật thì hút người và thùng trong bán kính `r`. Tín hiệu `<tên>.right`, `<tên>.left` cho chạy tới `to` và về. */
+  | { kind: 'magnet'; x: number; y: number; r: number; to: { x: number; y: number }; speed: number }
+  /** Móc đu: đang ở trên không, bấm nhảy trong tầm `len` là quăng dây. */
+  | { kind: 'hook'; x: number; y: number; len: number }
+  /** Bãi keo: dẫm vào là dính, có bạn tới sát thì được kéo ra. */
+  | { kind: 'goo'; x: number; y: number; w: number; h: number }
+  /** Cánh cửa dịch chuyển: đứng trước cửa (chân ở x, y) và bấm xuống thì ra ở `to`. */
+  | { kind: 'warp'; x: number; y: number; to: { x: number; y: number }; tint?: number }
+  /** Bể soda: bơi được, có tín hiệu thì dâng, mất tín hiệu thì rút; `from` là mực ban đầu (0 tới 1). Ngập đầu quá lâu thì hết hơi. */
+  | { kind: 'tank'; x: number; y: number; w: number; h: number; from: number; speed: number }
+  /** Cột bong bóng: lấy lại hơi. */
+  | { kind: 'vent'; x: number; y: number }
+  /** Căn phòng biết đi: đất trong khung xoay một góc vuông mỗi bước (`turn`), hoặc trượt qua các chỗ `stops`. Luật `drive` ra lệnh. */
+  | { kind: 'cabin'; x: number; y: number; w: number; h: number; drive: string; seconds: number; turn?: 1 | -1; stops?: { x: number; y: number }[] }
+  /** Kim đồng hồ: thanh dài `len` mỗi bên, quay quanh (x, y) một vòng `turn` giây (âm là quay ngược). Dốc quá thì trượt xuống. */
+  | { kind: 'hand'; x: number; y: number; len: number; turn: number; from: number }
+  /** Bè chòng chành: nghiêng theo chỗ đứng, chạy từ `x` tới `toX` khi có người; nghiêng nhiều thì chạy chậm và mọi thứ trượt đi. */
+  | { kind: 'boat'; x: number; y: number; w: number; toX: number; speed: number; drop: number }
+  /** Đèn chiếu sáng quanh nó trong bán kính `r`. */
+  | { kind: 'lamp'; x: number; y: number; r: number }
+  /** Vách giả che lối bí mật; chỉ là hình vẽ, đi xuyên qua được. */
+  | { kind: 'veil'; x: number; y: number; w: number; h: number }
 export interface Box { x: number; y: number; w: number; h: number }
+/** Quả cầu lăn, đáy ở `y`. `heavy`: số người đẩy thì mới đủ lực; `go`: đứng yên tới khi tín hiệu này bật; `deadly`: chạm là gặp nạn; `deck`: rơi mất thì trở lại giữa bè này. */
+export interface BallSpot { x: number; y: number; r: number; heavy?: number; go?: string; deadly?: boolean; deck?: string; /** Tự lăn với tốc độ này ngay khi được thả. */ vx?: number }
+export interface BallState { x: number; y: number; vx: number; vy: number; lost: number }
 export interface CrateSpot { x: number; y: number; /** Giới hạn tâm hộp, để không đẩy vào chỗ kẹt. */ min?: number; max?: number; /** Số người phải cùng đẩy. */ heavy?: number }
 
 /** Bản đồ đã ghép luật puzzle cho một đội cụ thể (xem compileLevel). Tọa độ tính bằng ô, trục y hướng xuống; vật thể neo ở giữa cạnh đáy. */
@@ -73,6 +107,9 @@ export interface LevelMap {
   sensors: Record<string, Sensor>
   barriers: Record<string, Barrier>
   crates: CrateSpot[]
+  balls?: BallSpot[]
+  /** Người xuất phát đầu tiên cầm đèn, chiếu sáng trong bán kính này. */
+  lantern?: number
   /** Bảng chữ treo trong màn, chỉ để đọc. */
   boards?: Record<string, { x: number; y: number; mark?: string }>
   signals: Signal[]
@@ -91,7 +128,7 @@ export interface LevelMap {
    * Khói dâng từ hàng `from` lên hàng `to`, `speed` ô mỗi giây, bắt đầu khi điều kiện đúng. Chạm khói là gặp nạn.
    * Có `chase` thì là vật đuổi theo chiều ngang, từ cột `from` tới cột `to`, chỉ trong các hàng từ `top` tới `bottom`.
    */
-  fog?: { when: Expr; from: number; to: number; speed: number; chase?: { look: 'snow' | 'spikes'; top: number; bottom: number } }
+  fog?: { when: Expr; from: number; to: number; speed: number; /** Lúc vồ tới, lúc chậm lại. */ lunge?: boolean; chase?: { look: 'snow' | 'spikes' | 'monster'; top: number; bottom: number } }
   /** Khi điều kiện đúng lần đầu, cả đội có `seconds` giây để thoát; hết giờ thì làm lại màn. */
   escape?: { when: Expr; seconds: number }
 }
@@ -132,6 +169,16 @@ export interface PlayerState {
   flung: boolean
   dead: boolean
   atExit: boolean
+  /** Đang bị trọng lực ngược. */
+  up: boolean
+  /** Độ dài dây đang đu. */
+  line: number
+  /** Hơi còn lại, tính bằng nhịp. */
+  air: number
+  /** Lớn hơn 0: đang dính keo; nhỏ hơn 0: vừa thoát, tạm thời không dính lại. */
+  stuck: number
+  /** Vừa qua cửa dịch chuyển, phải thả nút ra mới qua tiếp được. */
+  cool: number
 }
 
 /**
@@ -145,7 +192,7 @@ export interface MoverState { /** 0 ở đầu, 1 ở cuối. */ at: number; dir
 export interface CrateState { x: number; y: number; vy: number; /** Lớn hơn 0: đang mất, còn từng này nhịp thì trở về. */ lost: number }
 
 /** Nguyên nhân chết: nguyên tố đã chạm, tia không nguyên tố, hoặc rơi khỏi bản đồ. */
-export type DeathCause = Role | 'laser' | 'fall' | 'fog'
+export type DeathCause = Role | 'laser' | 'fall' | 'fog' | 'air' | 'ball'
 
 /** Toàn bộ trạng thái, chỉ gồm dữ liệu thuần để gửi qua mạng và tua lại được. */
 export interface GameState {
@@ -167,6 +214,9 @@ export interface GameState {
   barriers: Record<string, number>
   movers: Record<string, MoverState>
   crates: CrateState[]
+  balls: BallState[]
+  /** Vùng cả đội đã đi qua, mỗi hàng một số nhị phân; mỗi bit là một mảng 8 × 6 ô. */
+  seen: number[]
   /** Số nhịp còn lại để thoát; -1 khi chưa bắt đầu. */
   escape: number
   /** Độ cao mặt khói; null khi chưa có. */
@@ -179,7 +229,8 @@ export interface GameState {
 }
 
 export type GameEvent =
-  | { type: 'jump' | 'land' | 'spring' | 'toss' | 'grip'; role: Role; x: number; y: number }
+  | { type: 'jump' | 'land' | 'spring' | 'toss' | 'grip' | 'warp' | 'stuck' | 'free' | 'bump'; role: Role; x: number; y: number; /** Tốc độ lúc chạm đất. */ v?: number }
+  | { type: 'break' | 'turn'; id: string; x: number; y: number }
   | { type: 'death'; role: Role; x: number; y: number; cause: DeathCause }
   | { type: 'gem'; role: Role; x: number; y: number; gem: number }
   | { type: 'phase'; phase: LevelPhase }

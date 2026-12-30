@@ -1,4 +1,4 @@
-import type { Barrier, CoopConfig, CrateSpot, Expr, LevelFile, LevelMap, Role, Sensor, Signal } from '@trio/game-core'
+import type { BallSpot, Barrier, CoopConfig, CrateSpot, Expr, LevelFile, LevelMap, Role, Sensor, Signal } from '@trio/game-core'
 import { cos, ROLES, sin } from '@trio/game-core'
 
 /**
@@ -17,7 +17,7 @@ export type Mark =
   /** Cờ lưu thứ mấy, từ 0. */
   | { flag: number }
 export interface Sketch {
-  id: string; name: string; stack?: boolean; toss?: boolean
+  id: string; name: string; stack?: boolean; toss?: boolean; lantern?: number
   map: string
   at: Record<string, Mark>
   /** Nền di chuyển, và những tia chồng lên vật khác. */
@@ -78,6 +78,7 @@ export function paper(cols: number, rows: number, areas: [number, number][], bui
     spring: (id, x, y, w, up, side) => { map.barriers[id] = { kind: 'spring', x, y, w, up, ...(side && { side }) } }, ice: (x, y, w) => { map.barriers[`ice${x}.${y}`] = { kind: 'ice', x, y, w } },
     ring: (id, x, y, loose) => { map.barriers[id] = { kind: 'ring', x, y, ...(loose && { loose }) } }, zone: (id, x, y, w, h) => { map.sensors[id] = { kind: 'zone', x, y: y - h, w, h } },
     wheel: (id, o, n, w) => { for (let i = 0; i < n; i++) map.barriers[id + i] = { kind: 'mover', x: o.x, y: o.y, w, to: { x: o.x, y: o.y }, orbit: { ...o, from: i / n } } },
+    ball: (x, y, r, more) => { (map.balls ??= []).push({ x, y, r, ...more }) }, plateUp: (id, x, y) => { map.sensors[id] = { kind: 'plate', x, y, up: true } },
     add: (id, b) => { map.barriers[id] = b }, crate: (x, y, more) => { map.crates.push({ x, y, ...more }) },
   }
   build(d)
@@ -124,12 +125,16 @@ export interface Paper {
   zone(id: string, x: number, y: number, w: number, h: number): void
   /** Bánh xe quay quanh (x, y): `n` buồng rộng `w`, tên là `id` kèm số thứ tự. */
   wheel(id: string, o: { x: number; y: number; r: number; turn: number }, n: number, w: number): void
+  /** Quả cầu bán kính `r`, đáy ở mặt đất `y`. */
+  ball(x: number, y: number, r: number, more?: Omit<BallSpot, 'x' | 'y' | 'r'>): void
+  /** Nút dưới trần, `y` là mặt trần. */
+  plateUp(id: string, x: number, y: number): void
   add(id: string, b: Barrier): void
   crate(x: number, y: number, more?: Omit<CrateSpot, 'x' | 'y'>): void
 }
 
 export function draw(q: Sketch): LevelFile {
-  if (q.shared) return { formatVersion: 2, id: q.id, name: q.name, sharedMap: { ...q.shared, ...(q.stack && { stack: true }), ...(q.toss && { toss: true }), ...(q.fog && { fog: q.fog }) }, coop2: { slots: ['a', 'b'], ...q.coop2 }, coop3: { slots: ['a', 'b', 'c'], ...q.coop3 } }
+  if (q.shared) return { formatVersion: 2, id: q.id, name: q.name, sharedMap: { ...q.shared, ...(q.stack && { stack: true }), ...(q.toss && { toss: true }), ...(q.lantern && { lantern: q.lantern }), ...(q.fog && { fog: q.fog }) }, coop2: { slots: ['a', 'b'], ...q.coop2 }, coop3: { slots: ['a', 'b', 'c'], ...q.coop3 } }
   const rows = q.map.split('\n').map((r) => r.trim()).filter(Boolean)
   const spawns: { x: number; y: number }[] = [], exits: { role: Role; x: number; y: number }[] = [], gems: { role: Role | 'team'; x: number; y: number }[] = []
   const sensors: Record<string, Sensor> = {}, barriers: Record<string, Barrier> = {}, boxes: Record<string, { x: number; y: number; x1: number; y1: number }> = {}

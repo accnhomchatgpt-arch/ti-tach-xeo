@@ -1,4 +1,4 @@
-import { BODY_H, BODY_W, cloneState, DT, moverPos, plankOf, plankY, ropeOn, ropePath, step, TICK_RATE, type GameEvent, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
+import { BODY_H, BODY_W, boatPlank, cloneState, DT, handPlank, moverPos, plankOf, plankY, ropeOn, ropePath, step, TICK_RATE, toysOf, type GameEvent, type GameState, type Input, type LevelMap, type Role } from '@trio/game-core'
 import { checksum, maskOf, packInput, unpackInput, type Frames } from '@trio/protocol'
 
 /** Đồng đội được vẽ trễ chừng này nhịp (100 ms) để chuyển động luôn mượt. */
@@ -23,7 +23,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** Số liệu cần làm mượt khi lời đoán được sửa lại: vị trí của mình, nền di chuyển, hộp, rồi tới đồng đội (chỉ hiện khi cõng nhau hay căng dây). */
 function dials(s: GameState, me: number): number[] {
   const p = s.players[me]!
-  return [p.x, p.y, ...Object.values(s.movers).map((m) => m.at), ...s.crates.flatMap((c) => [c.x, c.y]), ...s.players.flatMap((q, i) => (i === me ? [] : [q.x, q.y]))]
+  return [p.x, p.y, ...Object.values(s.movers).map((m) => m.at), ...s.crates.flatMap((c) => [c.x, c.y]), ...s.balls.flatMap((b) => [b.x, b.y]), ...s.players.flatMap((q, i) => (i === me ? [] : [q.x, q.y]))]
 }
 function turn(s: GameState, me: number, by: number[]) {
   const p = s.players[me]!
@@ -31,6 +31,7 @@ function turn(s: GameState, me: number, by: number[]) {
   p.x += by[0]!; p.y += by[1]!
   for (const m of Object.values(s.movers)) m.at = clamp(m.at + by[i++]!, 0, 1)
   for (const c of s.crates) { c.x += by[i++]!; c.y += by[i++]! }
+  for (const b of s.balls) { b.x += by[i++]!; b.y += by[i++]! }
   for (const [k, q] of s.players.entries()) if (k !== me) { q.x += by[i++]!; q.y += by[i++]! }
 }
 
@@ -176,10 +177,20 @@ export class Netplay {
   // ---------- Dựng hình ----------
   private shownDials() { return dials(this.guess, this.index).map((v, i) => v + this.offset[i]!) }
   private absorb(shown: number[]) {
-    const now = dials(this.guess, this.index), diff = shown.map((v, i) => v - now[i]!)
+    const now = dials(this.guess, this.index), dialed = 2 + Object.keys(this.guess.movers).length
+    // Kim đồng hồ chạy vòng từ 1 về 0, phòng biết đi cũng vậy: chênh quá nửa vòng là đã sang vòng mới, không phải lệch.
+    const diff = shown.map((v, i) => (i >= 2 && i < dialed && Math.abs(v - now[i]!) > 0.5 ? 0 : v - now[i]!))
     this.stats.biggestFix = Math.max(this.stats.biggestFix, Math.hypot(diff[0]!, diff[1]!))
     // Dịch chuyển lớn là do cả đội làm lại màn: hiện ngay ở chỗ mới.
     this.offset = this.guess.phase !== 'PLAYING' || Math.hypot(diff[0]!, diff[1]!) > 3 ? diff.map(() => 0) : diff.map((d, i) => (Math.abs(d) > (i < diff.length - (this.guess.players.length - 1) * 2 ? 3 : 12) ? 0 : d))
+  }
+
+  private rideNear: number[] = []
+  private get moving() { const { map } = this.o; return !!map.balls || (['boat', 'hand', 'cabin', 'magnet'] as const).some((k) => toysOf(map, k).length) }
+  private riding(p: GameState['players'][number]): boolean {
+    const { map } = this.o, s = this.guess, on = (k: { x: number; w: number } & Parameters<typeof plankY>[0] | null) => !!k && p.x > k.x && p.x < k.x + k.w && Math.abs(p.y - plankY(k, p.x)) < 0.08
+    if (p.grip[0] === '#' || map.barriers[p.grip]?.kind === 'magnet') return true
+    return p.grounded && (toysOf(map, 'boat').some(([id, b]) => on(boatPlank(b, s, id))) || toysOf(map, 'hand').some(([id, b]) => on(handPlank(b, s.movers[id]!.at))) || s.balls.some((b, i) => !b.lost && Math.abs(p.x - b.x) < map.balls![i]!.r && Math.abs(p.y - (b.y - 2 * map.balls![i]!.r)) < 0.08))
   }
 
   private compose(dt: number): Omit<NetView, 'events'> {
@@ -209,6 +220,11 @@ export class Netplay {
       if (q.grounded) for (const [id, bar] of Object.entries(map.barriers)) if (bar.kind === 'seesaw' && q.x > bar.x && q.x < bar.x + bar.w) {
         const on = plankY(plankOf(bar, b.movers[id]!.at), q.x)
         if (Math.abs(q.y - on) < 0.06) shown.y = plankY(plankOf(bar, prev.movers[id]!.at + (state.movers[id]!.at - prev.movers[id]!.at) * k), shown.x)
+      }
+      // Đang đứng trên đồ chơi biết đi (bè, kim, phòng, quả cầu) hoặc bị nam châm hút: theo đúng chỗ món đồ đang hiện.
+      if (this.moving) {
+        const g = this.guess.players[i]!, w = this.rideNear[i] = clamp((this.rideNear[i] ?? 0) + (this.riding(g) ? dt : -dt) / 0.15, 0, 1), p = told[i]!
+        if (w) { shown.x += (p.x - shown.x) * w; shown.y += (p.y - shown.y) * w }
       }
       // Đang cõng nhau thì cả chồng người theo cùng một lời đoán, để chân không trượt khỏi đầu bạn.
       if (map.stack) {

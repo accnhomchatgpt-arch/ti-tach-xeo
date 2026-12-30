@@ -5,6 +5,7 @@ import { ANIMS, FEET, FRAME_W, drawCharacter, frameCanvas, type Anim } from './c
 import { HINTS } from './hints.ts'
 import { anyOf } from './netplay.ts'
 import { Controls } from './input.ts'
+import { MapView } from './mapview.ts'
 import { computeLayout, type Rect } from './layout.ts'
 import { GameScene, T } from './scene.ts'
 import { ACTIONS, assignKey, DEFAULT_KEYS, keyHint, keyName, loadKeys, loadSettings, OPTIONS, saveKeys, saveSettings, VOLUME, type Action, type Settings } from './settings.ts'
@@ -86,7 +87,7 @@ const mineToHear = (role: Role) => (view === 'solo' && !touch) || role === contr
 const tune = (s?: GameState) => { const play = view === 'solo' || view === 'match'; sound.music(play && (levelId === 'lab' || (levelId !== 'temple' && ORDER.indexOf(levelId) % 2 === 0)) ? 'lab' : 'temple', (play && scene.paused) || s?.phase === 'LEVEL_COMPLETE', play && s?.phase === 'PLAYING' && s.escape > 0) }
 function select(role: Role) { if (controls.active !== role) { controls.clear(); controls.active = role } scene.focus = role }
 
-const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'beam' || k === 'seesaw' || k === 'light' || k === 'ramp' || k === 'ring' || k === 'ice' || k === 'spring' ? undefined : k }
+const machineOf = (id: string) => { const k = scene.map.barriers[id]?.kind; return k === 'door' || k === 'bridge' || k === 'mover' || k === 'mirror' ? k : k === 'magnet' || k === 'cabin' || k === 'wind' || k === 'tank' ? 'mover' : undefined }
 const quiet = <K extends string>(k?: K) => (k === 'zone' ? undefined : (k as Exclude<K, 'zone'> | undefined))
 let loaded = () => {}
 type Screen = 'solo' | 'home' | 'lobby' | 'match'
@@ -117,6 +118,7 @@ const scene: GameScene = new GameScene(levels[levelId], {
   },
   onEvent: (e) => sound.event(e, 'role' in e && !mineToHear(e.role) ? 0.45 : 1, e.type === 'signal' ? machineOf(e.id) : e.type === 'sensor' ? quiet(scene.map.sensors[e.id]?.kind) : undefined),
   onCue: (cue, role) => sound.cue(cue, role && !mineToHear(role) ? 0.4 : 1),
+  onDraw: (now) => maps.frame(now),
   onReady: () => { document.getElementById('loading')?.remove(); loaded(); loaded = () => {} },
   onWin: (s) => {
     finishSolo(levelId); winTitle(levelId)
@@ -148,6 +150,10 @@ const game = new Phaser.Game({
 })
 if (DEBUG) Object.assign(window, { game, scene, controls, pickLevel, levels, sound })
 
+// ---------- Bản đồ ----------
+const setMini = (on: boolean) => { settings.mini = on ? 'on' : 'off'; saveSettings(settings); maps.arrange(); refreshMenu() }
+const maps = new MapView(scene, { mini: () => settings.mini === 'on', setMini, changed: () => { mapBtn.setAttribute('aria-pressed', String(maps.open)); mapBtn.querySelector('span')!.textContent = maps.open ? 'Đóng' : 'Bản đồ' } })
+if (DEBUG) Object.assign(window, { maps })
 // ---------- Bố cục ----------
 const probe = document.createElement('div')
 probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
@@ -161,12 +167,12 @@ function relayout() {
   const w = innerWidth, h = innerHeight
   const { stage, controls: c } = computeLayout({
     w, h, touch, aspect: size().cols / size().rows, insets: { top: px('paddingTop'), right: px('paddingRight'), bottom: px('paddingBottom'), left: px('paddingLeft') },
-    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope || !!scene.map.toss, map: scene.canOverview,
+    size: { small: 0.85, medium: 1, large: 1.2 }[settings.size], lift: { low: 0, mid: 1, high: 2 }[settings.lift], swap: settings.hand === 'left', brace: !!scene.map.rope || !!scene.map.toss, map: scene.large,
     bars: { top: 60, bottom: $('cards').offsetHeight },
   })
   put($('stage'), stage); scene.setDisplay(stage.w)
   Object.assign($('timer').style, { left: `${stage.x + stage.w / 2}px`, top: `${stage.y + 4}px` })
-  mapBtn.hidden = !scene.canOverview; if (c) put(mapBtn, c.map); else mapBtn.removeAttribute('style')
+  maps.arrange(); mapBtn.hidden = !scene.large; if (c) put(mapBtn, c.map); else mapBtn.removeAttribute('style')
   $('controls').hidden = !c; document.body.dataset.place = c?.place ?? ''
   if (!c) for (const id of ['bar', 'chips']) $(id).removeAttribute('style')
   else {
@@ -199,10 +205,15 @@ const refreshPause = () => {
 }
 const openMenu = (open: boolean) => { $('menu').hidden = !open; if (open) { refreshMenu(); $('resume-btn').focus({ preventScroll: true }) } refreshPause() }
 $('pause-btn').onclick = () => openMenu(true)
-/** Xem cả bản đồ: game vẫn chạy, nút bấm vẫn điều khiển được nhân vật. */
-const overview = (on: boolean) => { scene.overview = on && scene.canOverview; mapBtn.setAttribute('aria-pressed', String(scene.overview)); mapBtn.querySelector('span')!.textContent = scene.overview ? 'Đóng' : 'Bản đồ' }
-mapBtn.onclick = () => { overview(!scene.overview); mapBtn.blur() }
-addEventListener('keydown', (e) => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !(e.target as Element).closest?.('input, .sheet')) overview(!scene.overview) })
+mapBtn.onclick = () => { maps.show(!maps.open); mapBtn.blur() }
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('input, .sheet') || (view !== 'solo' && view !== 'match')) return
+  if (e.code === 'KeyM') maps.show(!maps.open)
+  else if (e.code === 'KeyN') setMini(settings.mini === 'off')
+  else if (maps.open && (e.code === 'Equal' || e.code === 'NumpadAdd')) maps.step(1)
+  else if (maps.open && (e.code === 'Minus' || e.code === 'NumpadSubtract')) maps.step(-1)
+  else if (maps.open && e.code === 'Escape') maps.show(false)
+})
 $('resume-btn').onclick = () => openMenu(false)
 $('restart-btn').onclick = () => { begin(); openMenu(false) }
 // Thắng rồi chơi lại thì đổi vai, để ai cũng được thử việc khác nhau.
@@ -212,7 +223,7 @@ $('win-next').onclick = () => { const next = nextLevel[levelId]!; if (view === '
 /** Chỉ gọi khi màn đã mở; chỗ người chơi bấm được đều đi qua bảng chọn màn hoặc nút "Màn tiếp theo" sau khi thắng. */
 function pickLevel(id: LevelId) {
   levelId = id; $('win').hidden = true; controls.clear()
-  scene.open(levels[id]); overview(false); relayout(); refreshMenu()
+  scene.open(levels[id]); maps.reset(); relayout(); refreshMenu()
 }
 const hint = (open: boolean) => {
   const team = seatsIn(levels[levelId], scene.slots.filter((r) => scene.roles.includes(r))), name = (r?: Role) => (r ? NAME[r] : '')

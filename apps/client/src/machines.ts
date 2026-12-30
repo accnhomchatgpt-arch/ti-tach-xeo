@@ -1,14 +1,18 @@
 import type Phaser from 'phaser'
-import { aboard, beamBox, CRUMBLE_GONE, evaluate, lightPath, moverPos, plankOf, plankY, ROLES, sensorsOf, type GameState, type LevelMap, type Role } from '@trio/game-core'
+import { aboard, beamBox, CRUMBLE_GONE, evaluate, lightPath, magnetAt, moverPos, plankOf, plankY, ROLES, sensorsOf, type GameState, type LevelMap, type Role } from '@trio/game-core'
 import { COLOR, T } from './scene.ts'
 import { drawTerrain } from './scenery.ts'
+import { paintToys, ToyArt } from './toy-art.ts'
 
 /** Màu cho cửa và cầu không gắn với nguyên tố nào, tránh màu của ba nhân vật. */
 const PLAIN = [0x9a5be8, 0xff7ac0, 0x14b3a4, 0xb5793a, 0x5b62d6, 0xe0559b], MORE = [0x2c3e70, 0xf7f3ea, 0x8e2457, 0x9a962a, 0xffb39c, 0x2f6b4f], LASER = 0xd63bff, LIGHT = 0xffd84a, STONE = 0xd8c3a0, YELLOW = 0xffb91f, UNUSED = 0x9aa3ad
 type Paint = (key: string, w: number, h: number, px: number, fn: (c: CanvasRenderingContext2D) => void) => void
 
+const WIRED = new Set(['door', 'bridge', 'mover', 'mirror', 'seesaw', 'spring', 'ice', 'magnet', 'cabin', 'wind', 'gravity', 'tank', 'lamp', 'warp', 'hand', 'tramp', 'belt'])
+const TINTED = new Set(['magnet', 'cabin', 'wind', 'gravity', 'tank', 'lamp', 'warp', 'hand'])
 /** Hình các cơ chế, vẽ trắng xám để nhuộm màu theo đường dây. */
 export function paintMachines(paint: Paint) {
+  paintToys(paint)
   const box = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string, line = '#3a2a4a') => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = 0.06; c.stroke() }
   paint('m-plate', 1.4, 0.4, 80, (c) => { box(c, 0.05, 0.05, 1.3, 0.5, 0.14, '#ffffff'); c.fillStyle = '#ffffff'; c.fillRect(0.2, 0.1, 1, 0.07); c.fillStyle = '#0000002e'; c.fillRect(0.08, 0.25, 1.24, 0.15) })
   paint('m-base', 1, 0.4, 80, (c) => { box(c, 0.12, 0.08, 0.76, 0.5, 0.16, '#b7a58f'); c.fillStyle = '#ffffff50'; c.fillRect(0.25, 0.13, 0.5, 0.06) })
@@ -68,7 +72,8 @@ export class Machines {
   private boing = new Map<string, number>()
   bounce(map: LevelMap, x: number, y: number) { for (const [id, b] of Object.entries(map.barriers)) if (b.kind === 'spring' && Math.abs(b.y - y) < 0.5 && x > b.x - 0.3 && x < b.x + b.w + 0.3) this.boing.set(id, 0.35) }
 
-  constructor(private scene: Phaser.Scene & { paint: Paint }) { this.back = scene.add.graphics(); this.boards = scene.add.graphics(); this.wires = scene.add.graphics().setDepth(3); this.smoke = scene.add.graphics().setDepth(7) }
+  readonly toys: ToyArt
+  constructor(private scene: Phaser.Scene & { paint: Paint }) { this.toys = new ToyArt(scene); this.back = scene.add.graphics(); this.boards = scene.add.graphics(); this.wires = scene.add.graphics().setDepth(3); this.smoke = scene.add.graphics().setDepth(7) }
 
   private plain: string[] = []
   /** Bản đồ nhiều tầng có nhiều cửa hơn nên thêm màu, để không cửa nào trùng nhau. */
@@ -83,7 +88,7 @@ export class Machines {
     for (const p of this.signs) p.destroy()
     this.signs = []
     this.images = []; this.crates = []; this.notes = []; this.flags = []; this.ceilings = []
-    this.plain = Object.entries(map.barriers).filter(([id, b]) => (b.kind === 'door' || b.kind === 'mirror' || (b.kind === 'bridge' && !b.crumble)) && !COLOR[id.split('.')[1] as Role]).map(([id]) => id)
+    this.plain = Object.entries(map.barriers).filter(([id, b]) => ((b.kind === 'door' && !b.crack) || TINTED.has(b.kind) || b.kind === 'mirror' || (b.kind === 'bridge' && !b.crumble)) && !COLOR[id.split('.')[1] as Role]).map(([id]) => id)
     const note = (size: number, at: (s: GameState) => { x: number; y: number; text: string }) => this.notes.push({ at, text: this.scene.add.text(0, 0, '', { fontFamily: "'Baloo 2 Variable', 'Segoe UI', system-ui, sans-serif", fontStyle: '800', fontSize: size, color: '#ffffff', stroke: '#23315c', strokeThickness: 6 }).setOrigin(0.5).setDepth(4) })
     for (const m of [this.plates, this.sticks, this.doors, this.decks, this.targets, this.mirrors, this.eyes, this.springs, this.rings, this.boing]) m.clear()
     const add = (x: number, y: number, key: string, w: number, h: number, ox = 0.5, oy = 1) => { const i = this.scene.add.image(x * T, y * T, key).setOrigin(ox, oy).setDisplaySize(w * T, h * T); this.images.push(i); return i }
@@ -94,13 +99,16 @@ export class Machines {
     this.palette = vast ? [...PLAIN, ...MORE] : PLAIN
     // Bản đồ nhiều tầng: thứ mà nút điều khiển trực tiếp được xếp trước, để nút mang đúng màu của nó.
     if (vast) for (const s of map.signals) if (map.barriers[s.id]) wire(sensorsOf(s.when, { ...map, signals: [] }), s.id)
-    for (const s of map.signals) { const id = s.id.replace(/\.(auto|hook)$/, ''); if (map.barriers[id]) wire(sensorsOf(s.when, map), id) }
+    for (const s of map.signals) { const id = s.id.replace(/\.(auto|hook|right|left|back)$/, ''); if (map.barriers[id]) wire(sensorsOf(s.when, map), id) }
+    for (const [id, b] of Object.entries(map.barriers)) if (b.kind === 'cabin') { const r = map.signals.find((q) => q.id === b.drive); if (r) wire(sensorsOf(r.when, map), id) }
+    this.toys.setup(map, this.barrierColor)
     if (map.escape) wire(sensorsOf(map.escape.when, map), 'escape')
 
     for (const [id, b] of Object.entries(map.barriers)) {
       const color = this.barrierColor(id)
       if (b.kind === 'mover') { this.decks.set(id, add(b.x, b.y, 'm-deck', b.w, 0.5, 0, 0).setDepth(1)); continue }
       if (b.kind === 'beam') {
+        if (b.look) continue
         // Đầu phát tia, và tia đổi màu theo nguyên tố.
         const back = b.dir === 'left', x = b.dir === 'down' ? b.x + b.w / 2 : back ? b.x + b.w : b.x, y = b.dir === 'down' ? b.y : b.y + b.h / 2
         add(x, y, 'm-lamp', 0.9, 0.9, 0.5, 0.5).setTint(b.element ? COLOR[b.element] : LASER).setDepth(2)
@@ -124,13 +132,16 @@ export class Machines {
       }
       if (b.kind === 'light') { add(b.x + 0.5, b.y + 0.5, 'm-sun', 1.1, 1.1, 0.5, 0.5).setDepth(4); continue }
       if (b.kind === 'mirror') { this.mirrors.set(id, add(b.x + 0.5, b.y + 0.5, 'm-mirror', 0.4, 1.5, 0.5, 0.5).setTint(color).setDepth(4)); continue }
-      const cells = b.kind === 'door' ? b.h : b.w
-      this.doors.set(id, Array.from({ length: cells }, (_, n) => b.kind === 'door' ? add(b.x + 0.5, b.y, 'm-door', 1, 1, 0.5, 0).setTint(color).setDepth(1).setData('n', n) : add(b.x + n, b.y - 0.04, 'm-bridge', 1, 0.4, 0, 0).setTint(b.crumble ? STONE : color).setDepth(2)))
+      if ((b.kind !== 'door' && b.kind !== 'bridge') || (b.kind === 'door' && b.crack)) continue
+      const cells = b.kind === 'door' ? b.h : b.w, shade = b.lit === 'light' ? 0xffe08a : b.lit === 'dark' ? 0x8a7af0 : b.kind === 'bridge' && b.crumble ? STONE : color
+      if (b.bear) note(22, () => ({ x: b.x + b.w / 2, y: b.y + 0.8, text: `tối đa ${b.bear} người` }))
+      this.doors.set(id, Array.from({ length: cells }, (_, n) => b.kind === 'door' ? add(b.x + 0.5, b.y, 'm-door', 1, 1, 0.5, 0).setTint(color).setDepth(1).setData('n', n) : add(b.x + n, b.y - 0.04, 'm-bridge', 1, 0.4, 0, 0).setTint(shade).setDepth(2)))
     }
     for (const [id, q] of Object.entries(map.sensors)) {
       const color = this.colorOf(id), alpha = this.targets.has(id) ? 1 : 0.5
       if (q.kind === 'eye') { this.eyes.set(id, add(q.x, q.y - 0.5, 'm-eye', 1, 1, 0.5, 0.5).setTint(color).setDepth(4)); continue }
       if (q.kind === 'zone') continue
+      if (q.up) { this.plates.set(id, add(q.x, q.y - 0.08, 'm-plate', 1.4, 0.4, 0.5, 0).setFlipY(true).setTint(color).setAlpha(alpha).setDepth(1)); continue }
       if (q.kind === 'plate') this.plates.set(id, add(q.x, q.y + 0.08, 'm-plate', 1.4, 0.4).setTint(color).setAlpha(alpha).setDepth(1))
       else { this.sticks.set(id, add(q.x, q.y - 0.1, 'm-stick', 0.4, 1, 0.5, 0.95).setTint(color).setAlpha(alpha).setDepth(1)); add(q.x, q.y + 0.06, 'm-base', 1, 0.4).setAlpha(alpha).setDepth(1) }
       // Nút chỉ nhận một nhân vật thì có biểu tượng nguyên tố phía trên.
@@ -205,7 +216,7 @@ export class Machines {
     this.drawBig(map, s, mix, q, now)
     for (const [id, i] of this.springs) { const t = Math.max(0, (this.boing.get(id) ?? 0) - 1 / 60), on = s.signals[id]?.on ?? true, b = map.barriers[id]!; this.boing.set(id, t); i.setAlpha(on ? 1 : 0.4); if (b.kind === 'spring') i.setDisplaySize(b.w * T, (0.7 + (t ? Math.sin(t * 27) * t * 1.6 : on ? Math.sin(now * 4 + b.x) * 0.03 : -0.3)) * T) }
     for (const [id, i] of this.rings) { const b = map.barriers[id]!, w = s.movers[id]?.wait ?? 0; if (b.kind === 'ring') i.setAlpha(w && w <= CRUMBLE_GONE ? 0.15 : 1).setTint(b.loose ? 0xff9a6a : 0xffffff).setPosition((b.x + (w > CRUMBLE_GONE ? Math.sin(now * 55) * 0.05 : 0)) * T, (b.y - 0.1) * T).setRotation(Math.sin(now * 2 + b.x) * 0.12) }
-    for (const [id, i] of this.plates) { const sq = map.sensors[id]!; i.setY((sq.y + (s.held[id]!.length ? 0.2 : 0.08)) * T) }
+    for (const [id, i] of this.plates) { const sq = map.sensors[id]!; i.setY((sq.y + (s.held[id]!.length ? 0.2 : 0.08) * (sq.up ? -1 : 1)) * T) }
     for (const [id, i] of this.sticks) i.setRotation(s.levers[id] ? 0.6 : -0.6)
     for (const [id, i] of this.mirrors) { const m = map.barriers[id]!; if (m.kind !== 'mirror') continue; const on = s.signals[id]?.on ?? false, flat = m.idle && !on, slash = m.idle ? m.at === '/' : (m.at === '/') !== on, to = flat ? 0 : slash ? Math.PI / 4 : -Math.PI / 4; i.setRotation(i.rotation + (to - i.rotation) * 0.25).setAlpha(flat ? 0.6 : 1) }
     for (const [id, i] of this.eyes) i.setDisplaySize(T * (s.held[id]!.length ? 1.2 : 1), T * (s.held[id]!.length ? 1.2 : 1))
@@ -222,8 +233,8 @@ export class Machines {
       const from = map.sensors[id]!, faint = from.kind === 'lever'
       for (const t of list) {
         const b = map.barriers[t]
-        if (!b || from.kind === 'zone' || b.kind === 'beam' || b.kind === 'light' || b.kind === 'ramp' || b.kind === 'ring') continue
-        const p = b.kind === 'mover' ? moverPos(b, s.movers[t]!.at) : b, tx = p.x + (b.kind === 'mirror' ? 1 : b.w) / 2, ty = b.kind === 'door' ? b.y + 0.4 : p.y + 0.15
+        if (!b || from.kind === 'zone' || !WIRED.has(b.kind)) continue
+        const p = b.kind === 'mover' ? moverPos(b, s.movers[t]!.at) : b.kind === 'magnet' ? magnetAt(b, s.movers[t]!.at) : b, tx = p.x + (b.kind === 'mirror' ? 1 : 'w' in b ? b.w : 0) / 2, ty = b.kind === 'door' ? b.y + 0.4 : p.y + 0.15
         const fx = from.x, fy = from.y - 0.05, len = Math.hypot(tx - fx, ty - fy)
         g.lineStyle(4, this.barrierColor(t), faint ? 0.35 : 0.85)
         for (let d = (now * 2.4) % 0.7 - 0.7; d < len; d += 0.7) { const a = Math.max(0, d) / len, e = Math.min(len, d + 0.35) / len; if (e > a) g.lineBetween((fx + (tx - fx) * a) * T, (fy + (ty - fy) * a) * T, (fx + (tx - fx) * e) * T, (fy + (ty - fy) * e) * T) }
@@ -284,6 +295,17 @@ export class Machines {
     const { look, top, bottom } = map.fog!.chase!, f = this.smoke, dir = map.fog!.to > map.fog!.from ? 1 : -1, X = (d: number) => (at + d * dir) * T, H = bottom - top
     const slab = (d0: number, d1: number, c: number, a = 1) => { const x = Math.min(X(d0), X(d1)); f.fillStyle(c, a).fillRect(x, top * T, Math.abs(X(d1) - X(d0)), H * T) }
     const eyes = (d: number, y: number) => { for (const e of [-0.8, 0.8]) f.fillStyle(0xffffff, 1).fillCircle(X(d + e), y * T, 0.55 * T).fillStyle(0x23315c, 1).fillCircle(X(d + e + 0.2), (y + 0.05) * T, 0.26 * T).lineStyle(7, 0x23315c, 1).lineBetween(X(d + e - 0.6), (y - (e < 0 ? 0.95 : 0.45)) * T, X(d + e + 0.6), (y - (e < 0 ? 0.45 : 0.95)) * T) }
+    if (look === 'monster') {
+      // Con thạch khổng lồ: thân phập phồng, một hàm răng, vồ tới thì há miệng.
+      const wob = (y: number) => Math.sin(y * 0.9 + now * 5) * 0.35, far = Math.min(46, Math.abs(at - map.fog!.from) + 6)
+      for (const [grow, c] of [[0.25, 0x3a1a4a], [0, 0x8a3ac0], [-0.9, 0xa85ae0]] as const) { f.fillStyle(c, 1).beginPath().moveTo(X(-far), top * T); for (let i = 0; i <= 24; i++) { const v = i / 24, y = H * v; f.lineTo(X(-0.3 + grow + wob(y) - Math.pow(Math.abs(v - 0.5) * 2, 4) * 2.4), (top + y) * T) } f.lineTo(X(-far), bottom * T).closePath().fillPath() }
+      const open = 0.8 + Math.abs(Math.sin(now * 6)) * 0.9, my = top + H * 0.62
+      f.fillStyle(0x3a1a4a, 1).fillEllipse(X(-2), my * T, 3.4 * T, open * 2 * T)
+      for (let i = -2; i <= 2; i++) f.fillStyle(0xffffff, 1).fillTriangle(X(-2 + i * 0.6 - 0.28), (my - open * 0.85) * T, X(-2 + i * 0.6 + 0.28), (my - open * 0.85) * T, X(-2 + i * 0.6), (my - open * 0.85 + 0.55) * T)
+      for (let i = 0; i < 7; i++) f.fillStyle(0xc79bff, 0.7).fillCircle(X(-3 - ((i * 1.7) % 5)), (top + ((i * 3.1 + now) % H)) * T, (0.15 + (i % 3) * 0.1) * T)
+      eyes(-2.2, top + H * 0.34 + Math.sin(now * 7) * 0.12)
+      return
+    }
     if (look === 'spikes') {
       slab(-7, -0.9, 0x6b5a7a); slab(-1.5, -0.9, 0x3a2a4a)
       for (let y = 0; y < H; y++) f.fillStyle(y % 2 ? 0xdfe6ee : 0xb8c4d2, 1).fillTriangle(X(-0.95), (top + y) * T, X(-0.95), (top + y + 1) * T, X(0.05), (top + y + 0.5) * T)
@@ -310,7 +332,7 @@ export class Machines {
       for (let i = 1, far = 0; i < p.length; i++) { const u = p[i - 1]!, v = p[i]!, len = Math.hypot(v.x - u.x, v.y - u.y); for (let d = (((now * 6 - far) % 2.5) + 2.5) % 2.5; d < len; d += 2.5) g.fillCircle((u.x + (v.x - u.x) * d / len) * T, (u.y + (v.y - u.y) * d / len) * T, 3.5); far += len }
     }
     for (const [id, b] of Object.entries(map.barriers)) {
-      if (b.kind !== 'beam') continue
+      if (b.kind !== 'beam' || b.look) continue
       const color = b.element ? COLOR[b.element] : LASER, z = beamBox(map, s, id)
       if (z) {
         const down = b.dir === 'down', cx = (z.x + z.w / 2) * T, cy = (z.y + z.h / 2) * T, wide = (down ? z.w : z.h) * T, beat = 1 + Math.sin(now * 18) * 0.12

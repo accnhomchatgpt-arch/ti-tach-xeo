@@ -141,7 +141,7 @@ describe('reset và dữ liệu', () => {
     s.crates[0]!.x = 12; idle(map, s, 90)
     for (const k of ['held', 'levers', 'signals', 'barriers', 'movers', 'crates', 'gems', 'escape'] as const) expect(s[k], k).not.toEqual(fresh[k])
     put(s, 1, 16.4, 6.2); s.players[1]!.grounded = false; idle(map, s, 130); expect(s.phase).toBe('LEVEL_READY')
-    expect({ ...cloneState(s), tick: 0, resets: 0, phaseTicks: 0 }).toEqual(fresh)
+    expect({ ...cloneState(s), tick: 0, resets: 0, phaseTicks: 0, seen: fresh.seen }).toEqual(fresh)
   })
   it('cloneState tách hẳn: chạy bản sao không làm đổi bản gốc', () => {
     const map = compileLevel(levels.temple, ['fire', 'water']), s = start(map); idle(map, s, 5)

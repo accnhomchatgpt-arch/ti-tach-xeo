@@ -140,9 +140,20 @@ describe('đang chơi', () => {
     hold([], 0, 150, ['a']); expect(seen.b!.pause!.waiting).toEqual(['An']); expect(seen.a!.pause!.mine).toBe(true)
     hub.away('a', false); expect(seen.b!.pause!.waiting).toEqual([]); wait(TIMES.resume); expect(seen.b!.pause).toBeNull()
   })
-  it('chơi lại màn khi cả đội cùng đề nghị', () => {
-    begin(3); hold(['a', 'b', 'c'], RIGHT, 30); hub.restart('a'); hub.restart('a'); hub.restart('b'); expect(seen.c!.restart).toEqual(['An', 'Bình']); expect(room().sim!.state.time).toBeGreaterThan(0)
-    hub.restart('c'); expect(seen.c!.restart).toEqual([]); expect(syncs.c!.at(-1)!.state).toMatchObject({ phase: 'LEVEL_READY', time: 0, resets: 1 }); expect(syncs.c!.at(-1)!.state.tick).toBeGreaterThan(29)
+  it('một người bấm là cả đội chơi lại: báo trước, đếm ngược, rồi mọi máy nhận cùng một trạng thái đầu màn', () => {
+    begin(3); hold(['a', 'b', 'c'], RIGHT, 30); const { tick } = room().sim!.state; hub.restart('b')
+    for (const c of ['a', 'b', 'c']) expect(seen[c]!.restart).toMatchObject({ by: 'Bình' })
+    expect(room().sim!.state.time).toBeGreaterThan(0); wait(TIMES.redo)
+    expect(seen.c!.restart).toBeNull(); expect(syncs.c!.at(-1)!.state).toMatchObject({ phase: 'LEVEL_READY', time: 0, resets: 1, flag: -1 }); expect(syncs.c!.at(-1)!.state.tick).toBeGreaterThanOrEqual(tick)
+    expect(syncs.a!.at(-1)).toEqual(syncs.c!.at(-1)); expect(syncs.b!.at(-1)).toEqual(syncs.c!.at(-1))
+  })
+  it('nhiều người bấm cùng lúc hay bấm dồn thì chỉ làm lại đúng một lần', () => {
+    begin(3); hold(['a', 'b', 'c'], RIGHT, 30); for (const c of ['a', 'b', 'c', 'a', 'a']) hub.restart(c); expect(seen.a!.restart!.by).toBe('An'); wait(1000); hub.restart('c'); expect(seen.a!.restart!.by).toBe('An'); wait(1500)
+    expect(room().sim!.state.resets).toBe(1); expect(() => hub.restart('b')).toThrow('just-reset'); wait(1000); expect(() => hub.restart('c')).toThrow('just-reset'); expect(room().sim!.state.resets).toBe(1)
+  })
+  it('người ngoài ván không bấm được; đang đếm mà ván dừng, hoặc cả đội vừa thắng, thì thôi', () => {
+    begin(3); expect(() => hub.restart('nguoi-la')).toThrow('not-found'); hub.restart('a'); hub.leave('c'); expect(seen.a!.match).toBeNull(); expect(seen.a!.restart).toBeNull(); wait(TIMES.redo); expect(seen.a!.match).toBeNull()
+    start('a'); ready('a', 'b'); hub.restart('b'); room().sim!.state.phase = 'LEVEL_COMPLETE'; hold(['a', 'b'], 0, 110); wait(TIMES.redo); expect(seen.a!.match!.phase).toBe('results'); expect(room().sim!.state.resets).toBe(0); hub.restart('a'); expect(seen.a!.restart).toBeNull()
   })
   it('thắng: có kết quả do server tính, rớt mạng lúc này không ảnh hưởng, chủ phòng mở ván mới với vai khác', () => {
     begin(); const was = role('a'), s = room().sim!.state; s.phase = 'LEVEL_COMPLETE'; s.time = 1800; s.gems[0] = true; hold(['a', 'b'], 0, 110)
@@ -184,7 +195,7 @@ describe('tiến trình mở khóa', () => {
     play(); expect(room().sim!.state.phase).not.toBe('LEVEL_COMPLETE'); hub.next('a', 1); expect(seen.a!.agree).toEqual([]) // tin cũ tới muộn thì bỏ qua
   })
   it('chưa thắng thì không ai mở được gì: bỏ cuộc, rời phòng, chơi lại đều không tính', () => {
-    trio(2); start('a'); play(); hub.next('a', 1); hub.next('b', 1); hub.restart('a'); hub.restart('b'); expect(seen.a!.match).toMatchObject({ n: 1, levelId: one, phase: 'playing' })
+    trio(2); start('a'); play(); hub.next('a', 1); hub.next('b', 1); hub.restart('a'); wait(3000); expect(seen.a!.match).toMatchObject({ n: 1, levelId: one, phase: 'playing' })
     hub.stop('a'); expect(passes.a!.done).toEqual([]); expect(() => hub.level('a', two)).toThrow('locked')
   })
   it('đã đồng ý rồi mất kết nối: chờ quay lại; quay lại thì cả đội đi tiếp', () => {
@@ -239,7 +250,7 @@ describe('quyền Trưởng phòng', () => {
     expect(() => hub.set('b', true, 'temple')).toThrow('not-found'); for (const sure of [true, false]) expect(() => hub.resume('b2', b.code, b.token, sure)).toThrow('kicked')
   })
   it('mời ra giữa ván: ván dừng, cả đội về phòng chờ; người đó không điều khiển được gì nữa', () => {
-    trioAs(); start('a'); ready('a', 'b', 'c'); hub.kick('a', id('c')); expect(seen.a!.match).toBeNull(); expect(log).toContain('b room:notice {"code":"kicked","name":"Chi"}'); hub.input('c', 1, 5, [2]); hub.drop('c'); expect(seen.a!.players).toHaveLength(2)
+    trioAs(); start('a'); ready('a', 'b', 'c'); hub.kick('a', id('c')); expect(seen.a!.match).toBeNull(); expect(log).toContain('b room:notice {"code":"kicked","name":"Chi"}'); hub.input('c', 1, 5, [2]); for (const run of [() => hub.restart('c'), () => hub.ready('c', 1, ''), () => hub.resync('c'), () => hub.away('c', false), () => hub.start('c'), () => hub.kick('c', id('a'))]) expect(run).toThrow('not-found'); hub.drop('c'); expect(seen.a!.players).toHaveLength(2)
   })
   it('mời ra ở màn kết quả: hai người còn lại đã đồng ý thì đi tiếp', () => {
     trioAs(); start('a'); ready('a', 'b', 'c'); room().sim!.state.phase = 'LEVEL_COMPLETE'; for (let i = 0; i < 110; i++) { for (const c of ['a', 'b', 'c']) hub.input(c, 1, room().sim!.state.tick + 1, [0]); hub.advance() }

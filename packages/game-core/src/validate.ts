@@ -15,7 +15,7 @@ export function validateMap(map: LevelMap): string[] {
   if (map.spawns.length < 3) errors.push('Cần đủ 3 vị trí xuất phát')
   for (const role of ROLES)
     if (map.exits.filter((e) => e.role === role).length !== 1) errors.push(`Cần đúng 1 cửa thoát cho ${role}`)
-  const standing = { spawns: map.spawns, exits: map.exits, sensors: Object.values(map.sensors).filter((s) => s.kind !== 'eye' && s.kind !== 'zone'), crates: map.crates }
+  const standing = { spawns: map.spawns, exits: map.exits, sensors: Object.values(map.sensors).filter((s) => s.kind !== 'eye' && s.kind !== 'zone' && !s.up), crates: map.crates }
   for (const [kind, list] of Object.entries(standing))
     list.forEach((p, i) => {
       if (map.tiles[p.y]?.[Math.floor(p.x)] !== '#') errors.push(`${kind}[${i}] không đứng trên nền đất`)
@@ -53,6 +53,15 @@ export function validateMap(map: LevelMap): string[] {
     if ((b.kind === 'spring' || b.kind === 'ice') && Array.from({ length: b.w }, (_, i) => map.tiles[b.y]?.[b.x + i]).some((c) => c !== '#')) errors.push(`${id} không nằm trên nền đất`)
     if (b.kind === 'ring' && map.tiles[Math.floor(b.y)]?.[Math.floor(b.x)] !== '.') errors.push(`${id} nằm trong đất`)
   }
+  for (const [id, s] of Object.entries(map.sensors)) if (s.up && map.tiles[s.y - 1]?.[Math.floor(s.x)] !== '#') errors.push(`${id} không gắn dưới trần`)
+  const ground = (x: number, y: number) => map.tiles[y]?.[Math.floor(x)] === '#' && map.tiles[y - 1]?.[Math.floor(x)] !== '#'
+  for (const [id, b] of Object.entries(map.barriers)) {
+    if ((b.kind === 'belt' || b.kind === 'tramp') && !Array.from({ length: b.w }, (_, i) => ground(b.x + i, b.y)).every(Boolean)) errors.push(`${id} không nằm trên nền đất`)
+    if (b.kind === 'warp') for (const p of [b, b.to]) if (map.tiles[p.y - 1]?.[Math.floor(p.x)] !== '.') errors.push(`${id}: cửa nằm trong đất`)
+    if (b.kind === 'cabin' && (!map.signals.some((s) => s.id === b.drive) || (b.turn && b.w !== b.h) || (!b.turn && (b.stops?.length ?? 0) < 2))) errors.push(`${id}: phòng thiếu luật "${b.drive}", hoặc sai kích thước`)
+    if ((b.kind === 'hook' || b.kind === 'magnet') && map.tiles[Math.floor(b.y)]?.[Math.floor(b.x)] === '#') errors.push(`${id} nằm trong đất`)
+  }
+  map.balls?.forEach((b, i) => { if (b.go && !map.signals.some((s) => s.id === b.go)) errors.push(`Cầu ${i}: không có tín hiệu "${b.go}"`) })
   if (map.toss && !map.stack) errors.push('Ném đồng đội cần stack')
   if (map.areas) {
     if (!map.view) errors.push('Màn có khu thì cần view')
