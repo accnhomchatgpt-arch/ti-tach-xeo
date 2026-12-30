@@ -46,11 +46,11 @@ check((await dung.page.evaluate(() => online.socket.emitWithAck('room:kick', { i
 an.wire.mend(); await an.wait(() => online.socket.connected && online.room.hostId === online.room.you); await dung.wait(() => online.room.hostId !== online.room.you); check(await dung.page.isHidden('#pick-btn') && await shown(an, '#pick-btn'), 'An quay lại: nhận lại quyền, máy Dũng ẩn các nút')
 await an.pick('theater'); await an.page.click('#leave-btn'); await dung.wait(() => online.room.players.length === 1); check((await dung.room()).hostId === (await dung.room()).you && (await dung.room()).levelId === 'temple' && await shown(dung, '#pick-btn'), 'An rời phòng: Dũng thành Trưởng phòng hẳn, màn đang chọn lùi về màn Dũng đã mở')
 // Mời ra ngay giữa ván: An vào lại làm thành viên, Dũng đang là Trưởng phòng
-await join(an, code); await dung.wait(() => online.room.players.length === 2); await dung.start(an); await playing([an, dung])
+await join(an, code); await dung.wait(() => !document.querySelector('#asks').hidden); await dung.page.click('#asks button:text-is("Cho vào")'); await dung.wait(() => online.room.players.length === 2); await dung.start(an); await playing([an, dung])
 check(!(await an.page.$$('#crew .kick')).length && (await an.page.evaluate(() => online.socket.emitWithAck('room:kick', { id: online.room.players.find((p) => p.id !== online.room.you).id }))).error === 'not-host', 'Giữa ván, thành viên không có nút Mời ra và server từ chối lệnh của họ')
 await dung.page.click('#pause-btn'); await dung.page.click('#crew li:has-text("An") .kick'); check(await shown(dung, '#confirm'), 'Giữa ván, Trưởng phòng bấm Mời ra: có hộp thoại hỏi lại'); await dung.shot('h-kick-match'); await dung.page.click('#confirm-yes')
 await an.wait(() => !online.room && !document.querySelector('#home').hidden); await dung.wait(() => online.room.players.length === 1 && !online.room.match && !document.querySelector('#lobby').hidden)
-const after = await an.page.evaluate(async () => (await Promise.all([['game:restart'], ['room:ready', { ready: true }], ['room:level', { levelId: 'temple' }]].map((q) => online.socket.emitWithAck(...q)))).map((r) => r.ok))
+const after = await an.page.evaluate(async () => (await Promise.all([['game:restart', {}], ['room:ready', { ready: true }], ['room:level', { levelId: 'temple' }]].map((q) => online.socket.emitWithAck(...q)))).map((r) => r.ok))
 check(after.every((ok) => !ok) && (await dung.room()).players.length === 1, 'Người bị mời ra giữa ván về màn hình chính, mọi lệnh gửi tới phòng cũ đều bị từ chối')
 check(!errors.length, `Không có lỗi JavaScript ${errors.join('; ')}`)
 await browser.close(); for (const p of [an, binh, chi, dung]) p.wire.close(); await server.close(); process.exit(result.failed ? 1 : 0)

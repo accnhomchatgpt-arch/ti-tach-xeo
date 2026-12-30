@@ -93,8 +93,8 @@ if (!only || only === 'fall') {
   await a.page.click('#pause-btn'); await a.page.waitForTimeout(300); await a.shot('n-menu'); await a.page.click('#again-btn')
   await everyone(g.team, () => online.room.restart && !document.querySelector('#toast').hidden && document.querySelector('#toast').textContent.includes('chơi lại màn')); await b.shot('n-again')
   // Người kia cũng bấm trong lúc đếm ngược, rồi bấm thêm ngay sau khi vừa làm lại: vẫn chỉ một lần.
-  await b.page.evaluate(() => online.socket.emitWithAck('game:restart')); await everyone(g.team, () => online.link.sure.resets === 2 && !online.room.restart)
-  const late = await b.page.evaluate(() => online.socket.emitWithAck('game:restart')); await a.page.waitForTimeout(3500)
+  await b.page.evaluate(() => online.socket.emitWithAck('game:restart', {})); await everyone(g.team, () => online.link.sure.resets === 2 && !online.room.restart)
+  const late = await b.page.evaluate(() => online.socket.emitWithAck('game:restart', {})); await a.page.waitForTimeout(3500)
   const fresh = await Promise.all(g.team.map((p) => p.page.evaluate(() => JSON.stringify([online.link.sure.resets, online.link.sure.gems, online.link.sure.levers, online.link.sure.players.map((q) => [q.role, q.x, q.y])]))))
   check(late.error === 'just-reset' && sim.state.resets === 2 && fresh.every((f) => f === fresh[0]), 'Một người bấm chơi lại màn: cả đội thấy báo trước rồi cùng làm lại đúng một lần, dù có người bấm thêm')
   g3 = g

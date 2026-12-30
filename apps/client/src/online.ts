@@ -231,7 +231,7 @@ export function startOnline(app: App) {
   }
   /** Danh sách thành viên trong menu lúc đang chơi, chỉ Trưởng phòng mới có. */
   function drawCrew(r: RoomView, host: boolean) {
-    const box = $('crew'), others = r.players.filter((p) => p.id !== r.you), look = JSON.stringify([host, others.map((p) => [p.id, p.name, p.present])])
+    const box = $('crew'), others = host ? r.players.filter((p) => p.id !== r.you) : [], look = JSON.stringify([host, others.map((p) => [p.id, p.name, p.present])])
     box.hidden = !host || !others.length
     if (box.dataset.look === look) return
     box.dataset.look = look
