@@ -42,10 +42,10 @@ describe('đồ chơi vật lý', () => {
     play(map, s, { fire: 'D' }, 60); expect(s.players[0]!.x).toBeGreaterThan(7.5); expect(s.balls[0]!.x).toBeGreaterThan(13)
   })
   it('bạt nhún: giữ nhảy thì mỗi lần một cao, bạn đứng cùng bạt bị bật theo', () => {
-    const map = box({ barriers: B({ kind: 'tramp', x: 2, y: 12, w: 6, max: 9 }) }), s = createState(map, ['fire', 'water']), p = s.players[0]!
+    const map = box({ barriers: B({ kind: 'tramp', x: 2, y: 12, w: 6, max: 10 }) }), s = createState(map, ['fire', 'water']), p = s.players[0]!
     const peaks: number[] = []; let last = 12
     for (let i = 0; i < 700; i++) { const v = p.vy; play(map, s, { fire: p.vy >= 0 && p.y > 11.9 && i > 5 && i < 9 ? '' : 'J' }, 1); if (v < 0 && p.vy >= 0) peaks.push(12 - p.y); last = Math.min(last, s.players[1]!.y) }
-    expect(peaks[1]!).toBeGreaterThan(peaks[0]! + 0.8); expect(Math.max(...peaks)).toBeGreaterThan(8); expect(Math.max(...peaks)).toBeLessThan(9.2); expect(last).toBeLessThan(6)
+    expect(peaks[1]!).toBeGreaterThan(peaks[0]! + 0.8); expect(Math.max(...peaks)).toBeGreaterThan(5.6); expect(Math.max(...peaks)).toBeLessThan(6.2); expect(last).toBeLessThan(6.1)
   })
   it('quả cầu: đẩy thì lăn, lao nhanh thì phá tường nứt; cầu nặng cần hai người', () => {
     const door: Barrier = { kind: 'door', x: 25, y: 8, w: 1, h: 4, crack: 3 }

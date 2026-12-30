@@ -65,7 +65,7 @@ export type Barrier =
   | { kind: 'wind'; x: number; y: number; w: number; h: number; vx?: number; vy?: number }
   /** Băng chuyền trên mặt đất `y`. */
   | { kind: 'belt'; x: number; y: number; w: number; speed: number }
-  /** Bạt nhún: rơi càng cao nảy càng cao, giữ nhảy thì nảy thêm; bạn đang đứng trên bạt bị bật theo. Cao nhất `max` ô. */
+  /** Bạt nhún: rơi càng cao nảy càng cao, giữ nhảy thì nảy thêm; bạn đang đứng trên bạt bị bật theo. Bạn bật thì cao nhất `max` ô, tự nhảy thì được sáu phần mười chừng đó. */
   | { kind: 'tramp'; x: number; y: number; w: number; max: number }
   /** Nam châm cẩu: đang bật thì hút người và thùng trong bán kính `r`. Tín hiệu `<tên>.right`, `<tên>.left` cho chạy tới `to` và về. */
   | { kind: 'magnet'; x: number; y: number; r: number; to: { x: number; y: number }; speed: number }

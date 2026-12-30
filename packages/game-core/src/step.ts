@@ -380,9 +380,9 @@ export function simulate(map: LevelMap, state: GameState, inputs: Inputs, events
       const on = (p: { x: number; y: number }) => Math.abs(p.y - b.y) < EPS && p.x > b.x && p.x < b.x + b.w
       for (const e of [...events]) if (e.type === 'land' && on(e)) {
         // Rơi nhanh hết cỡ thì nảy hết cỡ.
-        const fell = e.v! > C.MAX_FALL - 0.5 ? 2 * b.max : (e.v! * e.v!) / (2 * C.GRAVITY)
+        const fell = e.v! > C.MAX_FALL - 0.5 ? b.max : (e.v! * e.v!) / (2 * C.GRAVITY)
         for (const p of state.players) if (!p.dead && p.grounded && !p.up && on(p)) {
-          const self = p.role === e.role, up = self ? Math.min(b.max, fell * 0.8 + (inputs[p.role]?.jump ? 2.2 : 0)) : Math.min(b.max, fell + 3)
+          const self = p.role === e.role, up = self ? Math.min(b.max * 0.6, fell * 0.8 + (inputs[p.role]?.jump ? 2.2 : 0)) : Math.min(b.max, fell + 3)
           if (up < 1) continue
           const { vx } = p; fling(w, p, up, vx); p.flung = false; events.push({ type: 'spring', role: p.role, x: p.x, y: p.y })
         }
