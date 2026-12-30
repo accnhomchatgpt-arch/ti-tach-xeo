@@ -41,3 +41,18 @@ Màn 1 đến 21 vừa trọn khung hình nên không có bản đồ nhỏ.
 
 Phòng thử là màn 105. Tiến trình cũ giữ nguyên vì lưu theo tên màn.
 Mã màn phải khác nhau: hai màn trùng mã thì màn sau đè màn trước mà không báo lỗi, nên có bài kiểm thử riêng cho việc này.
+
+## Đã kiểm thử
+
+- Lời giải bằng nút bấm thật của game qua hết cả 20 màn với bốn cách ghép đội: Tách + Tí, Tách + Xèo, Tí + Xèo, và cả ba.
+- Trình duyệt thật chơi qua server thật: cả 20 màn với 2 người và cả 20 màn với 3 người đều thắng, các máy có cùng trạng thái cuối.
+- Camera và bản đồ: kiểm trên mọi màn ở 800 × 360, 1024 × 768 và 1280 × 720 (`node e2e/overview.mjs`).
+- Chơi lại màn: `node e2e/netplay.mjs`. Mời ra giữa ván: `node e2e/host.mjs`.
+- Bấm loạn 20 giây rồi xem còn đường về không: `node packages/levels/try-stage.ts <màn> --stage=<chặng>`. Máy giải có thể báo XEM hoặc hết giờ ở màn có cơ quan chuyển động liên tục dù người chơi vẫn đi được, nên phải xem tay từng chỗ. Hai chỗ kẹt thật đã sửa: giếng ở màn 98 và hố cuối ở màn 93.
+
+## Giới hạn
+
+- Chưa có người thật chơi thử, nên độ khó mới chỉ là ước lượng. Chưa thử trên điện thoại thật.
+- Vài chặng mở đầu (chẳng hạn chặng đầu màn 91) một người có thể tự tới cờ; cờ vẫn chỉ sáng khi cả đội tới đủ.
+- Mời một người ra giữa ván làm ván dừng và cả đội về phòng chờ.
+- Chơi lại màn giữ nguyên vùng bản đồ đã khám phá; mọi thứ khác về như đầu.
