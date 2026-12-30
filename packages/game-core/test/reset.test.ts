@@ -18,10 +18,10 @@ function until(map: LevelMap, s: GameState, keys: Partial<Record<Role, string>>,
   return events
 }
 const phases = (e: GameEvent[]) => e.flatMap((x) => (x.type === 'phase' ? [x.phase] : []))
-/** So với màn mới tinh; chỉ bỏ qua đúng các trường được phép giữ lại. */
+/** So với màn mới tinh; chỉ bỏ qua đúng các trường được phép giữ lại (kể cả vùng bản đồ đã khám phá). */
 const expectFresh = (map: LevelMap, s: GameState) => {
   const fresh = createState(map, s.players.map((p) => p.role))
-  expect({ ...cloneState(s), tick: 0, resets: 0, phase: 'LEVEL_READY', phaseTicks: 0 }).toEqual(fresh)
+  expect({ ...cloneState(s), tick: 0, resets: 0, seen: fresh.seen, phase: 'LEVEL_READY', phaseTicks: 0 }).toEqual(fresh)
 }
 
 const teams: Role[][] = [['fire', 'water'], ['fire', 'acid'], ['water', 'acid'], ['fire', 'water', 'acid']]

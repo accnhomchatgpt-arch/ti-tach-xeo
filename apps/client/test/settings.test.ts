@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('cài đặt', () => {
   it('đọc được cài đặt của bản cũ, bỏ qua giá trị lạ', () => {
     store({ 'trio.settings': '{"sound":"off","size":"large","view":"toString","hand":5}' })
-    expect(loadSettings()).toEqual({ music: 'off', sfx: 'off', view: 'all', size: 'large', lift: 'low', hand: 'right' })
+    expect(loadSettings()).toEqual({ music: 'off', sfx: 'off', mini: 'on', view: 'all', size: 'large', lift: 'low', hand: 'right' })
     store({ 'trio.settings': 'hỏng' }); expect(loadSettings().music).toBe('mid')
   })
   it('đổi phím: phím đã có chủ thì hoán đổi, không bao giờ trùng', () => {

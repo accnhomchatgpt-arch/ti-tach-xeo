@@ -17,7 +17,7 @@ export const TOYBOX3 = {
       hall(d, 1, 19, 5, 14); d.spawn(14, 3, 5, 7); d.ball(13, 14, 1.4, { heavy: 2 }); d.air(20, 5, 9, 15); d.ramp('slope', 20, 14, 9, -6); hall(d, 29, 27, 9, 20); d.add('w0', { kind: 'door', x: 36, y: 9, w: 1, h: 11, crack: 5 }); d.add('w1', { kind: 'door', x: 44, y: 9, w: 1, h: 11, crack: 4 })
       d.air(52, 9, 4, 22); hall(d, 52, 75, 20, 31); d.air(63, 31, 6, 3); d.ladder(63, 31, 3); d.flag(73, 31); d.rock(47, 14, 5, 1); d.air(46, 26, 6, 5); d.add('v0', { kind: 'veil', x: 46, y: 26, w: 6, h: 5 })
       block(d, 78, 31, 3, 2); d.ball(83, 31, 1.5); d.add('goR', { kind: 'belt', x: 81, y: 31, w: 20, speed: 5 }); d.add('goL', { kind: 'belt', x: 81, y: 31, w: 20, speed: -5 }); d.beam('spike', 81, 30, 20, 1, 'right'); block(d, 101, 31, 2, 2); d.flag(104, 31)
-      d.ball(107.5, 31, 1.3, { heavy: 2 }); d.air(124, 31, 3, 2); d.add('w2', { kind: 'door', x: 116, y: 20, w: 1, h: 11, crack: 3.8 }); d.exits(31, 118.6, 120.8, 123)
+      d.ball(107.5, 31, 1.3, { heavy: 2 }); d.air(124, 31, 3, 2); d.ladder(126, 31, 2); d.add('w2', { kind: 'door', x: 116, y: 20, w: 1, h: 11, crack: 3.8 }); d.exits(31, 118.6, 120.8, 123)
       d.rock(84, 24, 4, 1); d.rock(94, 24, 4, 1)
       d.gem('fire', [49, 12.4], [86, 26.4]); d.gem('water', [32, 17.6], [91, 26.4]); d.gem('acid', [66, 28], [96, 26.4]); d.gem('team', [48, 29.6], [96, 22.6])
     }),
