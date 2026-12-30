@@ -61,7 +61,7 @@ export type Barrier =
   // ---------- Cơ chế vật lý của các màn 85 trở đi (toys.ts). Thứ nào có luật cùng tên thì chỉ chạy khi luật đúng. ----------
   /** Vùng trọng lực ngược: ai ở trong thì rơi lên trần và đi trên trần. */
   | { kind: 'gravity'; x: number; y: number; w: number; h: number }
-  /** Luồng gió: `vx` là tốc độ bị thổi ngang; `vy` là tốc độ nâng (âm là lên), có thì thay cho trọng lực. */
+  /** Luồng gió: `vx` là tốc độ bị thổi ngang (ghì chân thì đứng vững); `vy` là tốc độ nâng (âm là lên), có thì thay cho trọng lực. */
   | { kind: 'wind'; x: number; y: number; w: number; h: number; vx?: number; vy?: number }
   /** Băng chuyền trên mặt đất `y`. */
   | { kind: 'belt'; x: number; y: number; w: number; speed: number }

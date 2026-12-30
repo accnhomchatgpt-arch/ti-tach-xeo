@@ -11,6 +11,8 @@ import { ROUND5_SOLUTIONS } from './rally5-solutions.ts'
 import { TOYBOX1_SOLUTIONS } from './toybox1-solutions.ts'
 import { TOYBOX2_SOLUTIONS } from './toybox2-solutions.ts'
 import { TOYBOX3_SOLUTIONS } from './toybox3-solutions.ts'
+import { TOYBOX4_SOLUTIONS } from './toybox4-solutions.ts'
+import { TOYBOX5_SOLUTIONS } from './toybox5-solutions.ts'
 import type { Script } from './walker.ts'
 
 const GEM: Record<string, [number, number, number]> = { fire: [6.5, 8, 3.5], water: [12.5, 10, 5.5], acid: [18.5, 8, 3.5] }
@@ -28,6 +30,8 @@ export const SOLUTIONS: Record<string, Solve> = {
   ...TOYBOX1_SOLUTIONS,
   ...TOYBOX2_SOLUTIONS,
   ...TOYBOX3_SOLUTIONS,
+  ...TOYBOX4_SOLUTIONS,
+  ...TOYBOX5_SOLUTIONS,
   relay: (s, three) => {
     if (!three) return void s.go({ 1: 'a' }).go({ 2: 'b' }).go({ 1: 'c' }).go({ 2: 'd' }).go({ 1: 'f' }).go({ 2: 'k' }).go({ 1: 'exit' }).go({ 2: 'exit' })
     s.go({ 1: 'a' }).go({ 2: 'b', 3: [14.5, 10] }).go({ 1: 'c' }).go({ 3: 'd' }).go({ 1: 'f', 2: 'h' }).go({ 3: 'k' }).go({ 1: 'exit', 2: 'exit' }).go({ 3: 'exit' })

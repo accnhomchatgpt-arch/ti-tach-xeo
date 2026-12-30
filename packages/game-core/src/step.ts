@@ -232,7 +232,7 @@ function stepPlayer(w: World, p: PlayerState, input: Readonly<Input>, events: Ga
 
   if (p.grounded) p.flung = false
   const accel = (p.grounded ? (onIce(w, p) ? C.ICE_ACCEL : C.GROUND_ACCEL) : p.flung ? C.FLING_ACCEL : C.AIR_ACCEL) * C.DT
-  const wet = push.sea !== null, target = dir * (wet && !p.grounded ? C.SWIM_SPEED : C.RUN_SPEED) + push.dx
+  const wet = push.sea !== null, target = dir * (wet && !p.grounded ? C.SWIM_SPEED : C.RUN_SPEED) + (p.brace ? 0 : push.dx) // ghì chân thì gió không xô được
   if (wet) p.flung = false
   if (push.lift !== null && push.lift < 0) { p.grounded = false; p.rising = false }
   if (p.hang) p.vx = Math.max(-C.SWING_MAX, Math.min(C.SWING_MAX, p.vx * (dir ? 0.997 : 0.98) + dir * C.SWING_ACCEL * C.DT))

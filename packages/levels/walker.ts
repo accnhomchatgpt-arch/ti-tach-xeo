@@ -1,5 +1,5 @@
 // Dùng để KIỂM THỬ: tìm nút bấm bằng chính vật lý của game để đi tới một chỗ, rồi ghi lại. Không can thiệp trạng thái. Không có trong bản phát hành.
-import { cloneState, createState, step, type GameState, type Input, type LevelMap, type PlayerState, type Role } from '@trio/game-core'
+import { cloneState, createState, step, tilesNow, type GameState, type Input, type LevelMap, type PlayerState, type Role } from '@trio/game-core'
 
 type Keys = Partial<Input>
 const pad = (k: Keys = {}): Input => ({ left: false, right: false, jump: false, down: false, ...k })
@@ -41,7 +41,7 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) =>
   for (const v of Object.values(s.levers)) k += v ? 1 : 0
   for (const v of Object.values(s.barriers)) k += v >= 0.5 ? 1 : 0
   for (const v of Object.values(s.signals)) k += v.on ? 1 : 0
-  for (const [id, v] of Object.entries(s.movers)) if (!near || ((b) => !b || b.kind !== 'mover' || !(b.loop || b.swing || b.orbit) || (Math.min(b.x, b.to.x) - 24 < near.x && Math.max(b.x, b.to.x) + 40 > near.x && Math.min(b.y, b.to.y) - 9 < near.y && Math.max(b.y, b.to.y) + 9 > near.y))(map.barriers[id]!)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
+  for (const [id, v] of Object.entries(s.movers)) if (!near || ((b) => (b?.kind === 'hand' ? Math.abs(b.x - near.x) < b.len + 8 && Math.abs(b.y - near.y) < b.len + 5 : b?.kind === 'cabin' ? [b, ...(b.stops ?? [])].some((q) => near.x > q.x - 5 && near.x < q.x + b.w + 5 && near.y > q.y - 4 && near.y < q.y + b.h + 5) : !b || b.kind !== 'mover' || !(b.loop || b.swing || b.orbit) || (Math.min(b.x, b.to.x) - 24 < near.x && Math.max(b.x, b.to.x) + 40 > near.x && Math.min(b.y, b.to.y) - 9 < near.y && Math.max(b.y, b.to.y) + 9 > near.y)))(map.barriers[id]!)) k += `,${Math.round(v.at * fine)}${v.dir > 0 ? '' : '-'}${s.barriers[id] === undefined ? '' : `~${Math.ceil(v.wait / 12)}`}`
   for (const c of s.crates) k += `;${Math.round(c.x * 2)},${Math.round(c.y)}`
   // Quả cầu và phòng biết đi: chỉ kể thứ ở gần.
   for (const b of s.balls) if (b.lost || !near || (Math.abs(b.x - near.x) < 22 && Math.abs(b.y - near.y) < 14)) k += `o${Math.round(b.x * 2)},${Math.round(b.y)},${Math.round(b.vx / 2)}${b.lost ? '-' : ''}`
@@ -59,7 +59,7 @@ const track = (n: Node) => { const out: Input[] = []; for (let k: Node | null = 
 
 /** Tìm chuỗi nút để một người tới đích trong khi những người khác làm đúng theo `others`. */
 export function route(map: LevelMap, start: GameState, role: Role, to: Spot, others: Partial<Record<Role, Input[]>>, limit = 60000, keep: Partial<Record<Role, Input>> = {}, local = false): Input[] | null {
-  const far = field(map, to.x, to.y), i = start.players.findIndex((p) => p.role === role), near = to.near ?? 0.3
+  const far = field({ ...map, tiles: tilesNow(map, start) }, to.x, to.y), i = start.players.findIndex((p) => p.role === role), near = to.near ?? 0.3
   const done: Done = to.done ?? ((_, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - to.x) < near && Math.abs(p.y - to.y) < 0.35)
   const guess = (p: PlayerState) => { const x = Math.floor(p.x), y = Math.min(map.tiles.length - 1, Math.max(0, Math.ceil(p.y - 0.01) - 1)); return ((far[y]?.[x] ?? 99) === Infinity ? 99 : far[y]?.[x] ?? 99) * 10 + Math.abs(p.x - to.x) }
   const heap = new Heap<Node>(), seen = new Set<string>()

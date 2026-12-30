@@ -246,8 +246,9 @@ export function stepToys(w: World, s: GameState, events: GameEvent[]) {
   stepCabins(map, s, events)
   for (const [id, b] of all(map, 'magnet')) {
     const m = s.movers[id]!, len = hypot(b.to.x - b.x, b.to.y - b.y) || 1, go = (s.signals[id + '.right']?.on ? 1 : 0) - (s.signals[id + '.left']?.on ? 1 : 0)
-    const was = m.at; m.at = Math.min(1, Math.max(0, m.at + (go * b.speed * C.DT) / len)); m.wait = Math.sign(m.at - was)
-    if (!live(s, id)) continue
+    const was = m.at; m.at = Math.min(1, Math.max(0, m.at + (go * b.speed * C.DT) / len))
+    if (!live(s, id)) continue // vừa nhả thì `wait` còn giữ chiều đang chạy, để người rơi văng theo
+    m.wait = Math.sign(m.at - was)
     const p = magnetAt(b, m.at)
     for (const c of s.crates) if (!c.lost && hypot(c.x - p.x, c.y - 0.5 - p.y) < b.r) {
       const dx = p.x - c.x, dy = p.y + 1.3 - c.y, d = hypot(dx, dy), v = Math.min(1, (C.MAGNET_PULL * C.DT) / (d || 1)), nx = c.x + dx * v, ny = c.y + dy * v
