@@ -85,7 +85,7 @@ export const ROUND2_SOLUTIONS: Record<string, Solve> = {
     s.go({ 2: deck('pan2', 2, 0.8)(s) }).go({ 1: [11.2, 12] }); push(s, ['1'], 'R', (q) => q.crates[0]!.x > 19.4); s.go({ 1: deck('pan1', 0.8, 0.5)(s) }); s.wait((q) => q.movers.pan2!.at === 0).go({ 2: 'down' })
     for (const w of three ? ['1', '3'] : ['1']) s.go({ [w]: [22.6, 12] }).go({ [w]: [24.5, 10] }).go({ [w]: [28.5, 9] }).go({ [w]: [32, 8] }).go({ [w]: [44 + Number(w), 12] }); s.go({ 2: [47, 12] }).flag(0)
     const past = (w: string, n: number, x: number) => { const c = s.state.crates[n]!, x0 = c.x; s.go({ [w]: { x, y: 12, done: (q, p) => p.grounded && Math.abs(p.vx) < 0.01 && Math.abs(p.x - x) < 0.35 && Math.abs(p.y - 12) < 0.05 && Math.abs(q.crates[n]!.x - x0) < 0.02 } }) }
-    s.go({ 2: [55, 12] }).go({ 2: [64, 12] }).go({ 2: deck('pan4', 2, 0.8)(s) }); push(s, ['1'], 'R', (q) => q.crates[1]!.x > 58.6); s.go({ 1: [64, 12] }); past('1', 2, 67.4); push(s, ['1'], 'L', (q) => q.crates[2]!.x < 62.2)
+    s.go({ 2: [55, 12] }).go({ 2: [64, 12] }).go({ 2: deck('pan4', 2, 0.8)(s) }); push(s, ['1'], 'R', (q) => q.crates[1]!.x > 58.6 || q.crates[1]!.y > 13); s.go({ 1: [64, 12] }); past('1', 2, 67.4); push(s, ['1'], 'L', (q) => q.crates[2]!.x < 62.2 || q.crates[2]!.y > 13)
     for (const w of who(s)) if (w !== '2') s.go({ [w]: [64, 12] }).go({ [w]: [w === '3' ? 78 : 75, w === '3' ? 12 : 10] }).go({ [w]: w === '3' ? 'third' : deck('pan4', 1.4 + Number(w), 0.6)(s) }); s.wait((q) => q.signals.d2!.on)
     for (const w of who(s)) s.go({ [w]: [82 + Number(w), 12] }); s.flag(1); s.exits()
   },

@@ -108,10 +108,11 @@ export const ROUND2 = {
     ...land(3, 1, (d) => {
       hall(d, 1, 94, 2, 12); d.spawn(12, 3, 5, 7); d.crate(12, 12, { min: 11, max: 19.5 }); d.air(17, 12, 5, 3); pan(d, 'pan1', 'can', 17, 12, 5); d.air(27, 12, 4, 3); pan(d, 'pan2', 'can', 27, 12); block(d, 31, 12, 10, 4); d.plate('down', 37, 8); d.bridge('stair1', 24, 10, 2); d.bridge('stair2', 28, 9, 1); d.ladder(41, 8, 4)
       d.flag(47, 12)
-      d.crate(51, 12, { min: 50.5, max: 59.4 }); d.crate(66, 12, { min: 61.4, max: 66.5 }); for (const x of [22, 26, 57, 68]) d.ladder(x, 12, 3); d.air(58, 12, 5, 3); pan(d, 'pan3', 'can2', 58, 12, 5); d.air(69, 12, 5, 3); pan(d, 'pan4', 'can2', 69, 12, 5); block(d, 74, 12, 2, 2); d.plate('third', 78, 12); d.door('d2', 81, 12, 10); d.flag(84, 12); d.exits(12, 88.5, 90.7, 92.9)
+      d.crate(51, 12, { min: 50.5, max: 59.4 }); d.crate(66, 12, { min: 61.4, max: 66.5 }); for (const x of [22, 26, 68]) d.ladder(x, 12, 3); d.air(58, 12, 5, 3); pan(d, 'pan3', 'can2', 58, 12, 5); d.air(69, 12, 5, 3); pan(d, 'pan4', 'can2', 69, 12, 5); block(d, 74, 12, 2, 2); d.plate('third', 78, 12); d.door('d2', 81, 12, 10); d.flag(84, 12); d.exits(12, 88.5, 90.7, 92.9)
       d.gem('fire', [33, 5.6], [60.5, 9.6]); d.gem('water', [19.5, 13.8], [71.5, 7]); d.gem('acid', [39, 5.6], [66, 9.8]); d.gem('team', [35, 3.8], [75, 8.4])
     }),
-    ...rules((three) => [hold('stair1', held('down')), hold('stair2', held('down')), latch('d2', all({ balanced: 'can2' }, aboard('pan4', 2), ...(three ? [held('third')] : [])), 0.6)]),
+    // Đĩa trái đứng yên tới khi có thùng, để thùng không lọt xuống dưới đĩa.
+    ...rules((three) => [hold('can.lock', not(aboard('pan1', 1))), hold('can2.lock', not(aboard('pan3', 2))), hold('stair1', held('down')), hold('stair2', held('down')), latch('d2', all({ balanced: 'can2' }, aboard('pan4', 2), ...(three ? [held('third')] : [])), 0.6)]),
     ...tips(['Một bạn đứng đĩa phải. Bạn kia đẩy thùng lên đĩa trái rồi đứng lên luôn: bên nặng chìm, bên nhẹ nổi.', 'Lên tới bục thì giẫm nút cho bậc thang hiện ra.', 'Cửa cuối cần cả hai bạn đứng đĩa phải, đĩa trái nặng bằng. Thùng nặng bằng một người.'], ['Một bạn đứng đĩa phải, bên kia phải nặng hơn thì bạn mới nổi lên.', 'Lên tới bục thì giẫm nút cho bậc thang hiện ra.', 'Cửa cuối cần hai đĩa nặng bằng nhau, và bạn thứ ba giữ nút.']),
   },
 } satisfies Record<string, Sketch>
