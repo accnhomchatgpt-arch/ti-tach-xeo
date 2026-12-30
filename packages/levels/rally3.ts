@@ -54,7 +54,7 @@ export const ROUND3 = {
     id: 'cargo', name: 'Hàng Dễ Vỡ', stack: true, toss: true,
     ...land(3, 1, (d) => {
       hall(d, 1, 94, 2, 13); d.spawn(13, 3, 5, 7); d.crate(11, 13, { min: 10, max: 32.5, heavy: 2 }); beams(d, { ray: [13, 12, 20, 1, 'left'], z1: [18, 2, 2, 8, 'down'] }); d.board('b0', 8, 6, 'Núp sau thùng!')
-      d.flag(37, 13); d.crate(43, 13, { min: 41.5, max: 48.5, heavy: 2 }); block(d, 49, 13, 9, 3); d.crate(53, 10, { min: 52, max: 58.6, heavy: 2 }); d.plate('scale', 58.6, 13, true); d.door('d1', 62, 13, 11)
+      d.flag(37, 13); d.crate(43, 13, { min: 41.5, max: 48.5, heavy: 2 }); block(d, 49, 13, 9, 3); d.ladder(57, 10, 3); d.crate(53, 10, { min: 52, max: 58.6, heavy: 2 }); d.plate('scale', 58.6, 13, true); d.door('d1', 62, 13, 11)
       d.crate(66.5, 13, { min: 65.6 }); gulf(d, 70, 13, 13, 18); lift(d, 'ship', 70, 13, 6, [77, 13], 3); d.board('b1', 76, 6, 'Đủ hàng, đủ người mới chạy'); d.flag(85.4, 13); d.exits(13, 88.6, 90.8, 93)
       d.gem('fire', [25, 10.2], [79, 10]); d.gem('water', [50, 7.6], [87, 10.4]); d.gem('acid', [56, 7.6], [73, 10]); d.gem('team', [34.5, 8.6], [60, 11.6])
     }),
