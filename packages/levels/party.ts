@@ -90,7 +90,7 @@ export const PARTY = {
       d.air(1, 20, 68, 11); d.air(55, 31, 13, 5); chain(d, 't', 66, 28.4, -3, 4, [1, 2]); d.flag(53, 31)
       // Ghế đu chở cả nhóm.
       d.air(38, 31, 13, 5); d.swing('seat', { x: 44.5, y: 20, len: 10, span: 0.5, seconds: 2.6 }, 4)
-      d.air(12, 31, 19, 5); chain(d, 'v', 29, 28.4, -3, 6, [1, 3]); d.exits(31, 3, 5.5, 8)
+      d.air(12, 31, 19, 5); chain(d, 'v', 29, 28.4, -3, 6, [1, 3]); d.exits(31, 3, 4.6, 6.2)
       d.gem('fire', [24.5, 13], [78.2, 34.2]); d.gem('water', [51, 13], [44.5, 28]); d.gem('acid', [81, 4.6], [22, 29.8]); d.gem('team', [92.6, 24], [10.8, 24.4])
     }),
     coop2: { signals: [always('rope')], rope: 3.8 }, coop3: { signals: [always('rope')], rope: 3.8 },

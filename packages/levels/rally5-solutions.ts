@@ -15,7 +15,7 @@ const resting = (x: number, y: number, r = 0.9): Spot => ({ x, y, done: (_, p) =
 const shower = (s: Script, role: Role, x: number, y: number, dir: 1 | -1, out: number) => {
   const all = who(s), lead = all.find((w) => s.role(w) === role), rest = all.filter((w) => w !== lead), far = dir > 0 ? x + 9 : x - 1
   if (lead) { s.go({ [lead]: { x: x + 4.5, y, near: 0.2 } }); still(s) }
-  for (const w of rest) s.go({ [w]: { x: far, y, near: 0.4 } }).go({ [w]: [out + (Number(w) - 1) * 0.9, y] }); if (lead) s.go({ [lead]: [out + (Number(lead) - 1) * 0.9, y] })
+  rest.forEach((w, i) => s.go({ [w]: { x: far, y, near: 0.4 } }).go({ [w]: [out + dir * (all.length - 1 - i) * 0.9, y] })); if (lead) s.go({ [lead]: [out, y] })
 }
 
 export const ROUND5_SOLUTIONS: Record<string, Solve> = {
@@ -41,12 +41,12 @@ export const ROUND5_SOLUTIONS: Record<string, Solve> = {
     for (const w of [...all].reverse()) { s.go({ [w]: [87.4, 9] }); ride(s, w, 's1', 1.5, (k) => k < 0.05); s.wait((q) => q.movers.s1!.at > 0.97).go({ [w]: [104.5, 9] }).go({ [w]: { x: 106.6, y: 31, near: 0.8 } }).go({ [w]: [106.4 + Number(w), 31] }) } s.flag(2)
     s.go(Object.fromEntries(all.map((w) => [w, { x: 93 + Number(w) * 1.6, y: 31, near: 0.6 }])))
     // Trên tàu: từng người giữ chỗ của mình trên toa, gặp gờ thì nhảy, gặp tia thì đứng sát trước tia chờ tắt.
-    const home = (q: GameState) => 92 - 80 * q.movers.train!.at, walls: [number, number][] = [[82, 1], [73, 2], [63, 1], [60, 2], [26, 2]]
+    const going = new Set<string>(), home = (q: GameState) => 92 - 80 * q.movers.train!.at, walls: [number, number][] = [[82, 1], [73, 2], [63, 1], [60, 2], [26, 2]]
     s.steer((q) => Object.fromEntries(all.map((w) => {
-      const p = s.at(w), x0 = home(q), beam = ([[48, 'z0'], [38, 'z1']] as [number, string][]).find(([b]) => p.x > b + 1.8 && p.x < b + 5), wall = walls.find(([b]) => p.x > b + 0.9 && p.x < b + 2.7), inside = ([48, 38] as number[]).some((b) => p.x > b - 0.8 && p.x <= b + 2.4)
+      const p = s.at(w), x0 = home(q), beam = ([[48, 'z0'], [38, 'z1']] as [number, string][]).find(([b]) => p.x > b + 1.8 && p.x < b + 6), wall = walls.find(([b]) => p.x > b + 0.9 && p.x < b + 2.7), inside = ([48, 38] as number[]).some((b) => p.x > b - 0.8 && p.x <= b + 2.4)
       let want = x0 + 5 + Number(w) * 1.2, k = ''
       if (inside) return [w, 'L']
-      if (beam) { const sig = q.signals[beam[1]]!, prev = (q.time / 60 + (beam[1] === 'z1' ? 0 : 0)) % 2.4, fresh = sig.on && (beam[1] === 'z0' ? prev < 0.6 : (prev + 1.4) % 2.4 < 0.6); if (fresh && p.x < beam[0] + 4) return [w, 'L']; want = Math.max(beam[0] + 3.3, x0 + 1) }
+      if (beam) { const sig = q.signals[beam[1]]!, since = (q.time / 60 + (beam[1] === 'z1' ? 1.4 : 0)) % 2.4; if (sig.on && since < 0.35) going.add(w + beam[1]); if (going.has(w + beam[1])) return [w, 'L']; want = Math.max(beam[0] + 3.3, x0 + 1) }
       if (wall && p.grounded) return [w, 'LJ']
       if (!p.grounded && walls.some(([b]) => p.x > b - 0.6 && p.x < b + 2.7)) return [w, 'L' + (p.vy < 0 ? 'J' : '')]
       const d = want - p.x; k = Math.abs(d) < 0.3 ? '' : d > 0 ? 'R' : 'L'; return [w, k]
@@ -66,7 +66,7 @@ export const ROUND5_SOLUTIONS: Record<string, Solve> = {
     s.go({ 1: [50.9, 13], 2: [50.1, 13], ...(three && { 3: [49.2, 13] }) }); s.steer(() => Object.fromEntries(all.map((w) => [w, 'R'])), (q) => q.crates[0]!.x > 72.45, 20); still(s); each(s, [75.8, 13]); s.flag(2)
     gateway(s, ['g1', 'g2'], 'g3', [92, 13]); s.go({ [all.at(-1)!]: [95, 13] }); shower(s, 'water', 98, 13, 1, 110.4); s.flag(3); for (const w of all) s.go({ [w]: [116.5, 13] }).go({ [w]: [111 + Number(w), 31] }); s.flag(4)
     for (const w of all) { s.go({ [w]: [106.6, 31] }); s.timed((t) => { ride(t, w, 'p0', 2, (k) => k < 0.05); t.wait((q) => q.movers.p0!.at > 0.97).go({ [w]: [94, 31] }) }, 1800); s.go({ [w]: [86, 31] }).go({ [w]: [82 + Number(w), 31] }) } s.flag(5)
-    shower(s, 'acid', 68, 31, -1, 61.4); s.flag(6); each(s, [55.6, 31], [51.5, 31], [45.5, 31], [40, 31]); each(s, [37, 31]); s.flag(7); each(s, [33, 31], [12.6, 31]); s.exits()
+    shower(s, 'acid', 68, 31, -1, 61.4); s.flag(6); each(s, [55.6, 31], [45.5, 31], [40, 31]); each(s, [37, 31]); s.flag(7); each(s, [33, 31], [12.6, 31]); s.exits()
   },
   spider: (s) => {
     s.local = true; train(s, [...row(31, 4.5, 6, 7.5, 9.5, 11, 12.6, 13.8), 'r0', 'r1', 'r2', 'r3', ...row(31, 27.4, 29, 30.6, 32.4, 34, 35.4)]); s.brace().flag(0)
@@ -85,9 +85,9 @@ export const ROUND5_SOLUTIONS: Record<string, Solve> = {
     s.go({ 1: [16.3, 13] }); toss(s, '1', '2', 'R', 'up'); flyers(s, 'sp1', more, [18, 8]); for (const w of [...all].reverse()) { s.go({ [w]: [29.4, 13] }); swingOver(s, w, 'seat', [45, 13], 1); s.go({ [w]: [46.6 + Number(w), 13] }) } s.flag(0)
     together(s, 13, 50); together(s, 13, 58.6, 64.4, 67, 73, 79.6); s.flag(1); s.go(Object.fromEntries(all.map((w) => [w, [82 + Number(w) * 0.8, 13]]))); gateway(s, ['m1', 'm2'], 'm3', [96, 13], 0.7); s.go({ [L]: [97.6, 13] })
     for (const w of all) { s.go({ [w]: [101.5, 13] }); s.timed((t) => { board(t, w, 'big', 5, (p) => p.x < 107 && p.y > 14.6 && p.y < 16.6); t.wait(() => t.at(w).y > 25.5 && t.at(w).x < 110).go({ [w]: { x: 106, y: 31, near: 1.6 } }) }, 100); s.go({ [w]: [104 + Number(w), 31] }) } s.flag(2)
-    shower(s, 'fire', 88, 31, -1, 86.4); shower(s, 'water', 78, 31, -1, 76.4); shower(s, 'acid', 68, 31, -1, 61.4); s.flag(3)
+    shower(s, 'fire', 90, 31, -1, 89.3); shower(s, 'water', 79, 31, -1, 78.3); shower(s, 'acid', 68, 31, -1, 61.4); s.flag(3)
     const fly = three ? ['2', '3'] : ['2']; for (const w of fly) s.go({ [w]: resting(49, 31) }); s.go({ 1: [57, 31] }); bang(s, '1', 55, 29, fly); s.go(Object.fromEntries(fly.map((w) => [w, { x: 46.4 - Number(w) * 0.4, y: 25, near: 0.7 }]))).go({ 2: 'pop' }).go({ 1: flung(47.5, 31) }).go({ 1: { x: 44, y: 25, near: 1 } }); s.go(Object.fromEntries(all.map((w) => [w, [36 + Number(w), 25]]))).flag(4)
     each(s, [28.6, 31], [22.5, 31], [19.4, 31]); for (const w of all) s.go({ [w]: [4.5, 31] }).go({ [w]: [7 + Number(w), 49] }); s.flag(5)
-    together(s, 49, 14, 23, 29, 32.8, 39.4); s.go(Object.fromEntries([...all].reverse().map((w) => [w, { x: 52.6, y: 49, near: 1.2 }]))); together(s, 49, 56, 68, 71.4); s.go({ 1: 'r1', 2: [76.8, 49], ...(three && { 3: [76, 49] }) }).go(Object.fromEntries(all.map((w) => [w, { x: 80 + Number(w), y: 49, near: 0.6 }]))); together(s, 49, 86, 94, 104, 111); s.flag(6); s.exits()
+    together(s, 49, 14, 23, 29, 32.8, 39.4); s.go(Object.fromEntries([...all].reverse().map((w) => [w, { x: 52.6 + Number(w) * 1.2, y: 49, near: 0.6 }]))); together(s, 49, 56, 68, 71.4); s.go({ 1: 'r1', 2: [76.8, 49], ...(three && { 3: [76, 49] }) }).go(Object.fromEntries(all.map((w) => [w, { x: 80 + Number(w), y: 49, near: 0.6 }]))); together(s, 49, 86, 94, 104, 111); s.flag(6); s.exits()
   },
 }

@@ -38,7 +38,7 @@ export const ROUND5 = {
       block(d, 58, 49, 2, 2); d.spring('hop', 67, 49, 2, 3, 6); gulf(d, 69, 49, 5, 54); d.exits(49, 86, 89, 92)
       d.gem('fire', [53, 9.6], [59, 45.6]); d.gem('water', [71, 27], [36.5, 46.4]); d.gem('acid', [29, 27.6], [71, 9.6]); d.gem('team', [92, 11.4], [48, 46.4])
     }),
-    ...rules((three) => [latch('shut', held('in')), hold('front', not(sig('shut'))), pulse('fall', 3, held('sit')), hold('rug', not(sig('fall'))), pulse('fall2', 3, held('sit2')), hold('rug2', not(sig('fall2'))), relay('d1', ['a1', 'a2'], 'a3', three), blink('z0', 2.6, 1.4), blink('z1', 2.6, 1.4, 1.3), latch('cellar', lever('key')), pulse('hù', 1.4, held('hu')), hold('slam', not(sig('hù')))]),
+    ...rules((three) => [pulse('shut', 2.5, held('in')), hold('front', not(sig('shut'))), pulse('fall', 3, held('sit')), hold('rug', not(sig('fall'))), pulse('fall2', 3, held('sit2')), hold('rug2', not(sig('fall2'))), relay('d1', ['a1', 'a2'], 'a3', three), blink('z0', 2.6, 1.4), blink('z1', 2.6, 1.4, 1.3), latch('cellar', lever('key')), pulse('hù', 1.4, held('hu')), hold('slam', not(sig('hù')))]),
     ...tips(['Bảng trong nhà này toàn nói dối. Tấm thảm nào cũng đáng ngờ.', 'Tầng giữa: giữ cửa cho nhau, tới cuối phòng lấy chìa mở hầm.', 'Dưới hầm: đủ cả đội rồi hãy chạy, gai đuổi sau lưng.']),
   },
   // Nền di chuyển: cáp treo, bánh xe rồi cả đội lên một chuyến tàu có gờ chắn.
@@ -61,7 +61,7 @@ export const ROUND5 = {
       d.rock(30, 37, 14, 12); d.plate('b', 32.6, 37); lift(d, 'jb', 28, 44, 2, [28, 37]); d.flag(35.6, 37); d.add('tilt', { kind: 'seesaw', x: 34, y: 36, w: 8, drop: 1, launch: 9 }); d.rock(44, 30, 19, 19); d.plate('c', 50, 30); lift(d, 'jc', 42, 37, 2, [42, 30]); d.flag(54, 30)
       rings(d, 'r', [42.4, 24], [39.6, 22.8], [36.8, 21.6]); d.rock(12, 22, 23, 2); d.plate('e', 30, 22); d.bridge('st0', 41, 28, 2); d.bridge('st1', 38, 26, 2); d.bridge('st2', 35, 24, 2); d.flag(27, 22)
       d.crate(22, 22, { min: 16.4, max: 23, heavy: 2 }); d.rock(1, 15, 14, 9); d.plate('f', 12, 15); d.spring('home', 19, 22, 2, 8.5, -6); d.exits(15, 3, 5.5, 8)
-      d.gem('fire', [26, 40.6], [38.2, 19.6]); d.gem('water', [38, 32], [32, 19.6]); d.gem('acid', [58, 27.6], [6, 11.6]); d.gem('team', [58, 10], [17, 41])
+      d.gem('fire', [26, 40.6], [38.2, 19.6]); d.gem('water', [38, 32], [32, 19.6]); d.gem('acid', [58, 27.6], [6, 11.6]); d.gem('team', [25, 19.4], [17, 41])
     }),
     ...rules(() => [hold('ja', held('a')), hold('jb', held('b')), hold('jc', held('c')), hold('st0', held('e')), hold('st1', held('e')), hold('st2', held('e')), hold('home', held('f'))]),
     ...tips(['Vách cao hơn tay ném thì kê thùng: đứng trên thùng mà ném bạn.', 'Ai lên trước cũng tìm nút để kéo bạn lên.', 'Bập bênh bắn lên vai, ném vào vòng bám để lên đầu.']),
@@ -77,7 +77,7 @@ export const ROUND5 = {
       gulf(d, 14, 31, 18, 36); for (let i = 0; i < 4; i++) d.crumble(`c${i}`, 28 - i * 4, 31, 2); d.beam('v0', 26, 21, 1, 15, 'down'); d.beam('v1', 18, 21, 1, 15, 'down'); d.exits(31, 3, 5.5, 8)
       d.gem('fire', [15, 10], [51.6, 27.6]); d.gem('water', [63, 9.6], [45.6, 27.6]); d.gem('acid', [94, 9.6], [23, 28.4]); d.gem('team', [120, 11.4], [94, 28])
     }),
-    ...((r) => ({ coop2: { signals: [...r.coop2.signals, ...noRain] }, coop3: r.coop3 }))(rules((three) => [blink('a0', 2.4, 1.2), blink('a1', 2.4, 1.2, 0.6), blink('a2', 2.4, 1.2, 1.2), relay('d1', ['g1', 'g2'], 'g3', three), blink('m0', 2.5, 1.9), blink('s0', 3, 1.5), blink('s1', 3, 1.5, 0.8), blink('s2', 3, 1.5, 1.6), blink('e0', 3, 1.9), blink('e1', 3, 1.9, 0.8), blink('v0', 2.4, 1.5), blink('v1', 2.4, 1.5, 1.2)])),
+    ...((r) => ({ coop2: { signals: [...r.coop2.signals, ...noRain] }, coop3: r.coop3 }))(rules((three) => [blink('a0', 2.4, 1.2), blink('a1', 2.4, 1.2, 0.6), blink('a2', 2.4, 1.2, 1.2), relay('d1', ['g1', 'g2'], 'g3', three), blink('m0', 2.5, 1.9), blink('s0', 3, 1.8), blink('s1', 3, 1.8, 0.8), blink('s2', 3, 1.8, 1.6), blink('e0', 3, 2.3), blink('e1', 3, 2.3, 0.8), blink('v0', 2.4, 1.5), blink('v1', 2.4, 1.5, 1.2)])),
     ...tips(['Màn sáng màu nào thì bạn màu đó che: đứng ở chỗ hai màn giáp nhau cho bạn đi qua.', 'Thùng to che được tia sát đất: cùng đẩy, đi sát phía sau.', 'Tầng dưới: tia chớp cắt ngang đường bè, nhích tới nhích lui trên bè mà canh.']),
   },
   // Buộc dây: nắm tay leo hai chặng vòng, đu ghế, lọt lưới thì cùng leo ra.
@@ -118,7 +118,7 @@ export const ROUND5 = {
       d.zone('tip', 53, 13, 1, 5); d.air(52, 14, 24, 4); tiles(d, 'f', 8, 52, 13, 3); d.rock(61, 12, 1, 1); d.rock(69, 11, 1, 2); d.ladder(76, 13, 4); d.air(76, 14, 1, 3); d.flag(81, 13)
       d.plate('m1', 86, 13); d.plate('m2', 88.4, 13); d.door('d1', 91, 13, 11); d.plate('m3', 94.4, 13); d.air(102, 13, 23, 18); d.wheel('big', { x: 112, y: 20, r: 8, turn: 16 }, 5, 3)
       // Tầng giữa: ba màn mưa màu, bập bênh bắn qua vực, cửa sập theo nhịp.
-      hall(d, 1, 124, 21, 31); d.flag(106, 31); curtain(d, 'fire', 88, 21, 31); curtain(d, 'water', 78, 21, 31); curtain(d, 'acid', 68, 21, 31); d.flag(62, 31)
+      hall(d, 1, 124, 21, 31); d.flag(106, 31); curtain(d, 'fire', 90, 21, 31); curtain(d, 'water', 79, 21, 31); curtain(d, 'acid', 68, 21, 31); d.flag(62, 31)
       d.add('tilt', { kind: 'seesaw', x: 48, y: 30, w: 8, drop: 1, launch: 8 }); block(d, 36, 31, 11, 6); d.plate('pop', 40, 25); d.spring('sp2', 47, 31, 1, 7.5); d.flag(38, 25); d.door('s0', 27, 31, 10); d.door('s1', 21, 31, 10); d.beam('e0', 23, 30, 4, 1, 'right'); d.ladder(4, 31, 18)
       // Tầng dưới: tháo chạy.
       hall(d, 1, 126, 39, 49); d.flag(9, 49); d.zone('run', 17, 49, 2, 10); d.board('b1', 13, 43, 'Tuyết lở!'); block(d, 25, 49, 2, 2); gulf(d, 34, 49, 3, 54); d.spring('fly', 43, 49, 2, 4, 7); gulf(d, 45, 49, 6, 54); d.rock(47, 48, 1, 6); gulf(d, 58, 49, 8, 54); for (let i = 0; i < 4; i++) d.crumble(`c${i}`, 58 + i * 2, 49, 2)

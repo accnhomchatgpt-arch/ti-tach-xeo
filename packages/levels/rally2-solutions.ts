@@ -71,7 +71,7 @@ export const ROUND2_SOLUTIONS: Record<string, Solve> = {
     train(s, [...row(13, 4.5, 6, 7.5, 9, 10.5, 12.6), 'a0', 'a1', 'a2', 'a3', 'a4', ...row(13, 29.4, 31, 32.8, 34.4, 36)]); s.brace().flag(0)
     train(s, row(13, 34.4, 36, 37.5, 39, 40.4, 42, 43.5, ...(three ? [45] : []))); s.brace().press(Object.fromEntries(who(s).map((w) => [w, 'R'])), () => who(s).every((w) => s.at(w).x > 51.6 && s.at(w).grounded), 8); still(s)
     s.go(Object.fromEntries(who(s).map((w) => [w, { x: 55.6 + Number(w) * 0.9, y: 11, near: 0.5 }]))).flag(1)
-    train(s, [...row(11, 56, 57.5, 59, 60.5, 61.6, 62.6), 'b0', 'b1', 'b2', 'b3', ...row(13, 75.4, 76.6, 78, 79.4, 81, 83, 85, 86.8, 88.4, 90)]); s.brace(); handsOut(s, 13)
+    train(s, [...row(11, 56, 57.5, 59, 60.5, 61.6, 62.6), 'b0', 'b1', 'b2', 'b3', ...row(13, 75.4, 76.6, 78, 79.4, 81, 83, 85, 86.8, 88.4, 90, 91.4)]); s.brace(); handsOut(s, 13)
   },
   baton: (s, three) => {
     s.local = true; const low = three ? ['2', '3'] : ['2'], dn = (xs: [number, number][]) => Object.fromEntries(low.map((w, i) => [w, { x: xs[i]![0], y: 14, near: xs[i]![1] }]))
