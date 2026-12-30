@@ -3,6 +3,8 @@ import type { GameState, PlayerState, Role } from '@trio/game-core'
 import { BIG_SOLUTIONS } from './big-solutions.ts'
 import { GRAND_SOLUTIONS } from './grand-solutions.ts'
 import { QUEST_SOLUTIONS } from './quest-solutions.ts'
+import { ROUND1_SOLUTIONS } from './rally1-solutions.ts'
+import { ROUND2_SOLUTIONS } from './rally2-solutions.ts'
 import type { Script } from './walker.ts'
 
 const GEM: Record<string, [number, number, number]> = { fire: [6.5, 8, 3.5], water: [12.5, 10, 5.5], acid: [18.5, 8, 3.5] }
@@ -12,6 +14,8 @@ export const SOLUTIONS: Record<string, Solve> = {
   ...BIG_SOLUTIONS,
   ...GRAND_SOLUTIONS,
   ...QUEST_SOLUTIONS,
+  ...ROUND1_SOLUTIONS,
+  ...ROUND2_SOLUTIONS,
   relay: (s, three) => {
     if (!three) return void s.go({ 1: 'a' }).go({ 2: 'b' }).go({ 1: 'c' }).go({ 2: 'd' }).go({ 1: 'f' }).go({ 2: 'k' }).go({ 1: 'exit' }).go({ 2: 'exit' })
     s.go({ 1: 'a' }).go({ 2: 'b', 3: [14.5, 10] }).go({ 1: 'c' }).go({ 3: 'd' }).go({ 1: 'f', 2: 'h' }).go({ 3: 'k' }).go({ 1: 'exit', 2: 'exit' }).go({ 3: 'exit' })

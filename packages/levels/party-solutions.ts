@@ -8,7 +8,7 @@ const toss = (s: Script, by: string, w: string, dir: 'L' | 'R', to: [number, num
 
 type Stop = [number, number] | string
 /** Cả đội nắm tay đi qua dãy chỗ đứng và vòng bám (viết bằng tên). Người đi đầu là người ở gần cuối dãy hơn; máy tự xếp lượt cho tay luôn đủ dài. */
-function train(s: Script, stops: Stop[]) {
+export function train(s: Script, stops: Stop[]) {
   if (s.skip >= 0) return
   const at = stops.map((q) => { if (typeof q !== 'string') return q; const b = s.map.barriers[q] as { x: number; y: number }; return [b.x, b.y + 1.4] as Spot2 }), n = s.team.length, L = s.map.rope! - 0.1
   const fits = (i: number, j: number) => Math.hypot(at[i]![0] - at[j]![0], at[i]![1] - at[j]![1]) <= L

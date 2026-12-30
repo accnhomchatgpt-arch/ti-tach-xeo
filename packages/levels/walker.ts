@@ -36,7 +36,7 @@ const worldKey = (map: LevelMap, s: GameState, fine = 12, near?: PlayerState) =>
   if (near && clocked.get(map) && !Object.entries(map.barriers).some(([id, b]) => b.kind === 'beam' && Math.abs(b.x + b.w / 2 - near.x) < 14 + b.w / 2 && Math.abs(b.y + b.h / 2 - near.y) < 9 + b.h / 2 && JSON.stringify(map.signals.find((q) => q.id === id) ?? null).includes('"clock"'))) return k
   return clocked.get(map) ? k + `|${Math.floor((s.time % 180) / HOLD)}` : k
 }
-const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.hang}${p.jumpHeld ? 1 : 0}${p.flung ? 1 : 0}${p.grip}`
+const bodyKey = (p: PlayerState, q: number) => `${Math.round(p.x * q)},${Math.round(p.y * q)},${Math.round(p.flung ? p.vx : p.vx / 3)},${Math.round(p.vy / 4)},${p.grounded ? 1 : 0}${p.climbing ? 1 : 0}${p.hang}${p.jumpHeld ? 1 : 0}${p.flung ? 1 : 0}${p.grip}`
 interface Node { s: GameState; from: Node | null; move: number; ticks: number }
 const track = (n: Node) => { const out: Input[] = []; for (let k: Node | null = n; k?.from; k = k.from) for (let i = 0; i < HOLD; i++) out.unshift(MOVES[k.move]!); return out }
 
