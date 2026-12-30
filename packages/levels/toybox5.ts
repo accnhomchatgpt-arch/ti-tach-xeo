@@ -65,7 +65,7 @@ export const TOYBOX5 = {
       d.add('h1', { kind: 'hand', x: 41, y: 54, len: 6, turn: 16, from: 0 }); d.rock(17, 50, 17, 1); d.rock(17, 49, 2, 1); d.wheel('w2', { x: 10, y: 44, r: 5, turn: -13 }, 4, 3); d.rock(17, 40, 15, 1); d.rock(29, 39, 3, 1); d.flag(24, 40)
       d.plate('p2', 20, 40); d.add('h2', { kind: 'hand', x: 42, y: 36, len: 9, turn: 24, from: 0.25 }); d.rock(52, 34, 11, 1); d.lever('u2', 60, 34); d.bridge('span', 32, 40, 20); d.rock(52, 40, 4, 1); d.ladder(54, 34, 6); d.flag(57, 34)
       d.add('h3', { kind: 'hand', x: 46, y: 29, len: 5, turn: -14, from: 0 }); d.rock(52, 25, 11, 1); d.swing('lac', { x: 40, y: 16.5, len: 12, span: 0.9, seconds: 5 }, 4); d.rock(15, 23, 13, 1); d.flag(24, 23)
-      d.add('h4', { kind: 'hand', x: 10, y: 17, len: 6, turn: -13, from: 0.1 }); d.rock(18, 13, 28, 1); d.exits(13, 36, 38.5, 41)
+      d.add('h4', { kind: 'hand', x: 10, y: 17, len: 6, turn: -16, from: 0.1 }); d.rock(18, 13, 28, 1); d.exits(13, 36, 38.5, 41)
       d.gem('fire', [22, 56], [41, 53.4]); d.gem('water', [58, 58.6], [10, 37]); d.gem('acid', [61, 23.6], [40, 26]); d.gem('team', [3, 68.6], [26, 21.6])
     }),
     ...rules(() => [hold('h2', held('p2')), hold('span', lever('u2'))]),

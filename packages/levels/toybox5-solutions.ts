@@ -1,5 +1,5 @@
 // Lời giải dùng để KIỂM THỬ các màn 101 đến 104. Không có trong bản phát hành.
-import { handAngle, type Barrier } from '@trio/game-core'
+import { handAngle, moverPos, type Barrier, type GameState } from '@trio/game-core'
 import { who, type Solve } from './big-solutions.ts'
 import { board, toss } from './rally-moves.ts'
 import type { Script } from './walker.ts'
@@ -12,7 +12,7 @@ const enter = (s: Script, w: string, id: string) => { if (s.skip >= 0) return; c
 const lifted = (s: Script, w: string, id: string, x: number, top: number, to: [number, number]) => {
   if (s.skip >= 0) return
   const b = s.map.barriers[id] as Extract<Barrier, { kind: 'hand' }>, side = Math.sign(x - b.x)
-  s.wait((q) => { const a = handAngle(b, q.movers[id]!.at) * side; return a > 0.35 && a < 0.8 }, 30)
+  s.wait((q) => { const a = handAngle(b, q.movers[id]!.at) * side; return a > 0.7 && a < 0.85 }, 30)
   s.go({ [w]: { x, y: b.y + 1.5, near: 1.2, done: (q, p) => p.grounded && Math.abs(p.x - x) < 1.3 && p.y > b.y + 0.6 && p.y < b.y + 4.4 && handAngle(b, q.movers[id]!.at) * side > 0.15 && handAngle(b, q.movers[id]!.at) * side < 0.85 } })
   s.wait(() => s.at(w).y < top, 12).go({ [w]: to })
 }
@@ -44,10 +44,10 @@ export const TOYBOX5_SOLUTIONS: Record<string, Solve> = {
     s.local = true; const all = who(s), up = [...all].reverse(); void three
     for (const w of up) { s.go({ [w]: [21, 70] }); board(s, w, 'w1', 4, (p) => p.y > 67.4); s.wait(() => s.at(w).x > 25 && s.at(w).y < 62, 20).go({ [w]: [31.5 + Number(w), 60] }) } s.flag(0)
     for (const w of up) { s.go({ [w]: [34.6, 60] }); lifted(s, w, 'h1', 36.8, 51.4, [30 - Number(w), 50]) }
-    for (const w of up) { board(s, w, 'w2', 4, (p) => p.y > 45 && p.x > 11); s.wait(() => s.at(w).x > 11.5 && s.at(w).y < 41.5, 20).go({ [w]: [21 + Number(w), 40] }) } s.flag(1)
-    s.go({ 1: 'p2' }).wait((q) => { const a = handAngle(s.map.barriers.h2 as never, q.movers.h2!.at); return a > -0.2 && a < -0.1 }).go({ 1: [22, 40] }); for (const w of up) if (w !== '1') s.go({ [w]: [55 + Number(w), 34] }); s.go({ 2: 'u2' }).go({ 1: [56, 34] }); s.flag(2)
-    for (const w of up) lifted(s, w, 'h3', 49.2, 27, [56 + Number(w), 25])
-    for (const w of up) s.go({ [w]: [18 + Number(w) * 1.6, 23] }); s.flag(3)
-    for (const w of up) lifted(s, w, 'h4', 13.8, 14.8, [28 + Number(w), 13]); s.exits()
+    for (const w of up) { s.go({ [w]: [17.6, 49] }); board(s, w, 'w2', 4, (p) => p.y > 48 && p.x > 9); s.wait(() => s.at(w).x > 11.5 && s.at(w).y < 41.5, 20).go({ [w]: [21 + Number(w), 40] }) } s.flag(1)
+    s.go({ 1: 'p2' }).wait((q) => { const a = handAngle(s.map.barriers.h2 as never, q.movers.h2!.at); return a > -0.2 && a < -0.1 }).go({ 1: [22, 40] }); for (const w of up) if (w !== '1') s.go({ [w]: [55 + Number(w), 34] }); s.go({ 2: 'u2' }).go({ 1: [56, 34] }).go({ 2: [58, 34] }); s.flag(2)
+    for (const w of up) { s.go({ [w]: [52.4, 34] }); lifted(s, w, 'h3', 49.2, 27, [56 + Number(w), 25]) }
+    for (const w of up) { const lac = s.map.barriers.lac as Parameters<typeof moverPos>[0], x = (q: GameState) => moverPos(lac, q.movers.lac!.at).x; let last = 99; s.go({ [w]: [52.5, 25] }).wait((q) => { const now = x(q), out = now > last && now > 44; last = now; return out }).steer(() => ({ [w]: s.at(w).x > x(s.state) + 2.4 ? 'LJ' : '' }), () => s.at(w).grounded && s.at(w).x < 51, 4).wait((q) => x(q) < 31.5).go({ [w]: [18 + Number(w) * 1.6, 23] }) } s.flag(3)
+    for (const w of up) { s.go({ [w]: [15.6, 23] }); lifted(s, w, 'h4', 13.8, 14.8, [28 + Number(w), 13]) } s.exits()
   },
 }
