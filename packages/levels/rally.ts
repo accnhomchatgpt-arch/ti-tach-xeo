@@ -8,7 +8,7 @@ import { NONE, sheet } from './grand.ts'
 const snake = (cols: number, rows: number) => Array.from({ length: rows }, (_, j) => Array.from({ length: cols }, (_, i): [number, number] => [j % 2 ? cols - 1 - i : i, j])).flat()
 export const land = (cols: number, rows: number, build: (d: Paper) => void) => ({ ...NONE, shared: sheet(cols, rows, snake(cols, rows), build) })
 /** Luật cho 2 và 3 người viết chung một hàm. */
-export const rules = (make: (three: boolean) => Signal[], more: { rope?: number } = {}): Pick<Sketch, 'coop2' | 'coop3'> => ({ coop2: { signals: make(false), ...more }, coop3: { signals: make(true), ...more } })
+export const rules = (make: (three: boolean) => Signal[], more: Partial<Omit<Sketch['coop2'], 'signals'>> = {}): Pick<Sketch, 'coop2' | 'coop3'> => ({ coop2: { signals: make(false), ...more }, coop3: { signals: make(true), ...more } })
 export const tips = (two: string[], three = two) => ({ hint2: two, hint3: three })
 /** Hành lang: trống từ trần `top` xuống mặt đất `ground`. */
 export const hall = (d: Paper, x: number, w: number, top: number, ground: number) => d.air(x, top, w, ground - top)
